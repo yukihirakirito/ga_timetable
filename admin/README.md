@@ -47,9 +47,12 @@ nhờ vậy binary chạy một mình, không cần CDN và không cần kèm th
 go test ./...
 ```
 
-Test tích hợp dùng database riêng `timetable_gotest`, tạo lại mỗi lần chạy từ `db/migrations` +
-`db/seeds/small.sql`, nên không đụng vào database `timetable` đang xem trong Navicat.
-Không kết nối được PostgreSQL thì các test đó tự bỏ qua.
+Test tích hợp dùng database riêng `timetable_gotest_<package>` (mỗi package một database vì `go test ./...`
+chạy song song), tạo lại mỗi lần chạy từ `db/migrations` + một bộ seed, nên không đụng vào database
+`timetable` đang xem trong Navicat. Không kết nối được PostgreSQL thì các test đó tự bỏ qua.
+
+Bài nghiệm thu của G2 nằm ở `internal/snapshot/build_test.go`: dựng snapshot từ DB đã nạp `large.sql`
+rồi so với `db/seeds/large.snapshot.json` (bỏ qua `generated_at` và thứ tự phần tử trong mảng).
 
 ## Cấu trúc
 
@@ -59,6 +62,7 @@ internal/config          đọc .env + biến môi trường
 internal/db              pool pgx; queries/ là SQL nguồn, store/ là code sqlc sinh ra
 internal/web             template (go:embed), middleware, file tĩnh
 internal/dashboard       một tính năng hoàn chỉnh: service (nghiệp vụ) + handler (HTTP)
+internal/snapshot        dựng input_snapshot 2.0 từ DB + kiểm tra (bản Go của contracts/validate.py)
 internal/testdb          dựng database test
 assets/input.css         nguồn của Tailwind
 ```

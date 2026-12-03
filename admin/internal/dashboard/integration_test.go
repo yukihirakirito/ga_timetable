@@ -13,9 +13,9 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
-// Chạy trên database thật `timetable_gotest` đã nạp bộ dữ liệu small.
+// Chạy trên database test đã nạp bộ dữ liệu small.
 func TestOverviewTrenDatabaseThat(t *testing.T) {
-	pool := testdb.Pool(t)
+	pool := testdb.Pool(t, testdb.SeedSmall)
 	svc := dashboard.NewService(store.New(pool))
 
 	out, err := svc.Overview(context.Background())
@@ -51,7 +51,7 @@ func TestOverviewTrenDatabaseThat(t *testing.T) {
 }
 
 func TestTrangTongQuanTraVeHTML(t *testing.T) {
-	pool := testdb.Pool(t)
+	pool := testdb.Pool(t, testdb.SeedSmall)
 	renderer, err := web.NewRenderer()
 	if err != nil {
 		t.Fatalf("NewRenderer: %v", err)

@@ -45,15 +45,16 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 | M8a | Sinh viên thật: đặc tả H10, migration `000004` (`students`, `extra_enrollments`, bỏ `student_classes.size`), bộ sinh dữ liệu (5% SV học lại), snapshot **2.0** (`sections[].size`, `student_groups`) + `validate.py`, `problem.py` nạp nhóm (`group_class`, `group_extra`, `group_students`) | ✅ |
 | M8b | Solver hỗ trợ H10: `evaluate` + `violations()`, delta `Workspace.gx_cnt`, DSatur, học bù, bước đi ngẫu nhiên trong min-conflicts (`walk_prob=0.5`). Mọi lịch GA 0 vi phạm cứng kể cả H10; SQL độc lập: 0 SV trùng lịch | ✅ |
 | G1 | Go: khung project (go.mod, main.go, config, pgxpool, sqlc, layout + htmx + Tailwind, middleware, test với `timetable_gotest`) | ✅ |
-| **G2** | Go: tạo snapshot 2.0 từ DB + kiểm tra (JSON Schema + kiểm tra ngữ nghĩa như `validate.py`). Xong khi khớp `db/seeds/large.snapshot.json` | ⏳ **Tiếp theo** |
-| G3 | Go: tạo run (params theo `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ⏳ |
+| G2 | Go: tạo snapshot 2.0 từ DB + kiểm tra (JSON Schema + kiểm tra ngữ nghĩa như `validate.py`). Xong khi khớp `db/seeds/large.snapshot.json` | ✅ |
+| **G3** | Go: tạo run (params theo `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ⏳ **Tiếp theo** |
 | G4 | Go: CRUD danh mục, gồm sinh viên và học thêm; đổi lỗi DB thành thông báo dễ hiểu | ⏳ |
 | G5 | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo, cảnh báo thiếu GV/phòng | ⏳ |
 | G6 | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
 Test: **112 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
-**12 passed** cho Go (`cd admin && go test ./...`), trong đó 2 test tích hợp dùng `timetable_gotest`, không có DB thì tự skip.
+**51 passed** cho Go (`cd admin && go test ./...`, 21 hàm test kể cả subtest), trong đó 5 test tích hợp dùng
+`timetable_gotest_<package>`, không có DB thì tự skip.
 
 Kết quả đã đo, dữ liệu có 5% sinh viên học lại (phạt mềm, càng nhỏ càng tốt; mọi lịch GA đều 0 vi phạm cứng kể cả H10;
 chi tiết và số trước khi có sinh viên ở [docs/decisions.md](docs/decisions.md) §6):
@@ -94,8 +95,8 @@ trong PATH của phiên Claude; khi đó gọi bằng đường dẫn đầy đ�
 
 Cài Go (không cần sudo): tải bản linux-amd64 mới nhất từ https://go.dev/dl/, kiểm tra sha256, giải nén vào `~/.local`
 (được `~/.local/go`), thêm `$HOME/.local/go/bin` và `$HOME/go/bin` vào PATH. Máy cũ đang dùng go1.27.4.
-**Không cần đúng phiên bản:** `admin/go.mod` khai báo `go 1.25` và cơ chế toolchain tự tải bản phù hợp,
-nên một bản Go cũ hơn (đã thử go1.22.4 trên Windows) vẫn build được, chỉ cần đủ chỗ trống trên đĩa.
+**Không cần đúng phiên bản:** `admin/go.mod` khai báo phiên bản Go khá mới (hiện là 1.26) và cơ chế toolchain
+tự tải bản phù hợp, nên một bản Go cũ hơn (đã thử go1.22.4 trên Windows) vẫn build được, chỉ cần đủ chỗ trống trên đĩa.
 VSCode cần extension "Go" (Go Team at Google), extension sẽ đề nghị cài `gopls`.
 sqlc không cài vào máy: chạy qua Docker bằng `docker compose run --rm sqlc generate` (image `sqlc/sqlc:1.31.1`).
 

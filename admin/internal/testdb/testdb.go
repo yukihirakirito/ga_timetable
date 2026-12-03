@@ -1,15 +1,20 @@
 // Package testdb dựng database riêng cho test Go.
 //
-// Dùng `timetable_gotest`, tạo lại mỗi lần chạy, nạp migration + bộ dữ liệu small - giống hệt cách
-// test Python dùng `timetable_test`, để không đụng vào database `timetable` đang xem trong Navicat.
+// Tạo lại mỗi lần chạy từ db/migrations + một bộ seed, giống cách test Python dùng `timetable_test`,
+// để không đụng vào database `timetable` đang xem trong Navicat.
 // Không kết nối được PostgreSQL thì test tự bỏ qua thay vì báo đỏ.
+//
+// Tên database là `timetable_gotest_<tên package gọi>`: `go test ./...` chạy các package song song,
+// dùng chung một database thì package này xoá database khi package kia đang dùng dở.
 package testdb
 
 import (
 	"context"
 	"os"
 	"path/filepath"
+	"runtime"
 	"sort"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,37 +25,81 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db"
 )
 
-const Name = "timetable_gotest"
+const Prefix = "timetable_gotest"
 
-// Setup tạo lại database test và trả về DSN của nó.
-func Setup(t *testing.T) string {
+// Bộ dữ liệu mẫu trong db/seeds (do tools/datagen sinh ra, không sửa tay).
+const (
+	SeedSmall = "small.sql"
+	SeedLarge = "large.sql"
+)
+
+var (
+	mu    sync.Mutex
+	ready = map[string]string{} // "database|seed" -> DSN, để một package chỉ dựng một lần
+)
+
+// Setup tạo lại database test và trả về DSN. Gọi nhiều lần trong cùng một package với cùng bộ seed
+// thì chỉ dựng lần đầu.
+func Setup(t *testing.T, seed string) string {
 	t.Helper()
+	return setup(t, seed, dbName(2))
+}
+
+// Pool dựng database test rồi mở sẵn pool, tự đóng khi test kết thúc.
+func Pool(t *testing.T, seed string) *pgxpool.Pool {
+	t.Helper()
+	url := setup(t, seed, dbName(2))
+	pool, err := db.Open(context.Background(), url)
+	if err != nil {
+		t.Fatalf("mở pool: %v", err)
+	}
+	t.Cleanup(pool.Close)
+	return pool
+}
+
+// dbName lấy tên thư mục của package gọi tới (dashboard, snapshot...) làm hậu tố.
+func dbName(skip int) string {
+	_, file, _, ok := runtime.Caller(skip)
+	if !ok {
+		return Prefix
+	}
+	return Prefix + "_" + filepath.Base(filepath.Dir(file))
+}
+
+func setup(t *testing.T, seed, name string) string {
+	t.Helper()
+	mu.Lock()
+	defer mu.Unlock()
+	if url, ok := ready[name+"|"+seed]; ok {
+		return url
+	}
+
 	root, err := config.RepoRoot()
 	if err != nil {
 		t.Fatalf("không tìm được gốc repo: %v", err)
 	}
 	env := config.Dotenv(root)
 
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 
 	admin, err := pgx.Connect(ctx, config.DatabaseURL(env, ""))
 	if err != nil {
 		t.Skipf("không kết nối được PostgreSQL (docker compose up -d db): %v", err)
 	}
-	// DROP/CREATE DATABASE không chạy được trong transaction, nên dùng Exec thẳng.
-	if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+Name+" WITH (FORCE)"); err != nil {
-		t.Fatalf("không xoá được %s: %v", Name, err)
+	// DROP/CREATE DATABASE không chạy được trong transaction nên dùng Exec thẳng.
+	if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
+		t.Fatalf("không xoá được %s: %v", name, err)
 	}
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+Name); err != nil {
-		t.Fatalf("không tạo được %s: %v", Name, err)
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
+		t.Fatalf("không tạo được %s: %v", name, err)
 	}
 	_ = admin.Close(ctx)
 
-	url := config.DatabaseURL(env, Name)
+	url := config.DatabaseURL(env, name)
 	conn, err := pgx.Connect(ctx, url)
 	if err != nil {
-		t.Fatalf("không kết nối được %s: %v", Name, err)
+		t.Fatalf("không kết nối được %s: %v", name, err)
 	}
 	defer func() { _ = conn.Close(ctx) }()
 
@@ -59,7 +108,7 @@ func Setup(t *testing.T) string {
 		t.Fatalf("không thấy file migration: %v", err)
 	}
 	sort.Strings(migrations)
-	for _, f := range append(migrations, filepath.Join(root, "db", "seeds", "small.sql")) {
+	for _, f := range append(migrations, filepath.Join(root, "db", "seeds", seed)) {
 		data, err := os.ReadFile(f)
 		if err != nil {
 			t.Fatalf("đọc %s: %v", f, err)
@@ -70,17 +119,7 @@ func Setup(t *testing.T) string {
 			t.Fatalf("chạy %s: %v", filepath.Base(f), err)
 		}
 	}
-	return url
-}
 
-// Pool dựng database test rồi mở sẵn pool, tự đóng khi test kết thúc.
-func Pool(t *testing.T) *pgxpool.Pool {
-	t.Helper()
-	url := Setup(t)
-	pool, err := db.Open(context.Background(), url)
-	if err != nil {
-		t.Fatalf("mở pool: %v", err)
-	}
-	t.Cleanup(pool.Close)
-	return pool
+	ready[name+"|"+seed] = url
+	return url
 }
