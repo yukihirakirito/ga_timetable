@@ -1,0 +1,5 @@
+@import "tailwindcss";
+
+/* Tailwind quét các class thật sự xuất hiện trong template để chỉ sinh đúng phần CSS cần dùng
+   (giống purge/content của Tailwind 3, nhưng khai báo ngay trong CSS từ bản 4). */
+@source "../internal/web/templates/**/*.html";

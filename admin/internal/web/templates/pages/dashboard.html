@@ -1,0 +1,83 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không đọc được dữ liệu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+
+    <section class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-7">
+        {{ range .Cards }}
+            <div class="rounded-lg border border-slate-200 bg-white p-4">
+                <div class="text-2xl font-semibold tabular-nums text-slate-900">{{ .Value }}</div>
+                <div class="mt-1 text-xs text-slate-500">{{ .Label }}</div>
+            </div>
+        {{ end }}
+    </section>
+
+    <section class="mt-8">
+        <h2 class="mb-3 text-sm font-semibold text-slate-900">Học kỳ</h2>
+        <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <table class="w-full text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                    <th class="px-4 py-2 font-medium">Tên</th>
+                    <th class="px-4 py-2 font-medium">Bắt đầu</th>
+                    <th class="px-4 py-2 font-medium">Kết thúc</th>
+                    <th class="px-4 py-2 font-medium">Tuần học</th>
+                    <th class="px-4 py-2 font-medium">Lịch công bố</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                {{ range .Semesters }}
+                    <tr>
+                        <td class="px-4 py-2 font-medium text-slate-900">{{ .Name }}</td>
+                        <td class="px-4 py-2 tabular-nums text-slate-600">{{ date .StartDate }}</td>
+                        <td class="px-4 py-2 tabular-nums text-slate-600">{{ date .EndDate }}</td>
+                        <td class="px-4 py-2 tabular-nums text-slate-600">{{ .StudyWeeks }} + {{ .ExamWeeks }} thi</td>
+                        <td class="px-4 py-2 text-slate-600">
+                            {{ if .PublishedRunID }}run #{{ .PublishedRunID }}{{ else }}<span class="text-slate-400">chưa công bố</span>{{ end }}
+                        </td>
+                    </tr>
+                {{ else }}
+                    <tr><td colspan="5" class="px-4 py-6 text-center text-slate-400">Chưa có học kỳ nào</td></tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <section class="mt-8">
+        <h2 class="mb-3 text-sm font-semibold text-slate-900">Lần chạy gần đây</h2>
+        <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+            <table class="w-full text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                    <th class="px-4 py-2 font-medium">Run</th>
+                    <th class="px-4 py-2 font-medium">Trạng thái</th>
+                    <th class="px-4 py-2 font-medium">Fitness</th>
+                    <th class="px-4 py-2 font-medium">Vi phạm cứng</th>
+                    <th class="px-4 py-2 font-medium">Tạo lúc</th>
+                    <th class="px-4 py-2 font-medium">Kết thúc</th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                {{ range .Runs }}
+                    <tr>
+                        <td class="px-4 py-2 font-medium text-slate-900">#{{ .ID }}</td>
+                        <td class="px-4 py-2">
+                            <span class="rounded px-1.5 py-0.5 text-xs font-medium {{ .StatusClass }}">{{ .Status }}</span>
+                        </td>
+                        <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Fitness }}</td>
+                        <td class="px-4 py-2 tabular-nums text-slate-600">{{ .HardViolations }}</td>
+                        <td class="px-4 py-2 tabular-nums text-slate-600">{{ datetime .CreatedAt }}</td>
+                        <td class="px-4 py-2 tabular-nums text-slate-600">{{ datetime .FinishedAt }}</td>
+                    </tr>
+                {{ else }}
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Chưa có lần chạy nào</td></tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{{ end }}

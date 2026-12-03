@@ -34,7 +34,7 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 
 | Mốc | Nội dung | Trạng thái |
 |---|---|---|
-| Thiết kế | Đặc tả, ERD 21 bảng, DDL (3 migration), JSON contract, bộ sinh dữ liệu small/medium/large | ✅ |
+| Thiết kế | Đặc tả, ERD 23 bảng, DDL (4 migration), JSON contract, bộ sinh dữ liệu small/medium/large | ✅ |
 | M1 | `problem.py`: nạp snapshot, tính sẵn miền giá trị (H7, H8) | ✅ |
 | M2 | `evaluate.py` + `rooms.py`: chấm H1–H6, S1–S8, gán phòng khi decode | ✅ |
 | M3 | `dsatur.py`: baseline tham lam | ✅ |
@@ -44,15 +44,16 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 | M7 | `worker.py` + `params.py`: hàng đợi Postgres (SKIP LOCKED), heartbeat, huỷ, job mồ côi → FAILED, ghi kết quả trong 1 transaction | ✅ |
 | M8a | Sinh viên thật: đặc tả H10, migration `000004` (`students`, `extra_enrollments`, bỏ `student_classes.size`), bộ sinh dữ liệu (5% SV học lại), snapshot **2.0** (`sections[].size`, `student_groups`) + `validate.py`, `problem.py` nạp nhóm (`group_class`, `group_extra`, `group_students`) | ✅ |
 | M8b | Solver hỗ trợ H10: `evaluate` + `violations()`, delta `Workspace.gx_cnt`, DSatur, học bù, bước đi ngẫu nhiên trong min-conflicts (`walk_prob=0.5`). Mọi lịch GA 0 vi phạm cứng kể cả H10; SQL độc lập: 0 SV trùng lịch | ✅ |
-| **G1** | Go: khung project (go.mod, main.go, config, pgxpool, sqlc, layout + htmx + Tailwind, middleware, test với `timetable_gotest`) | ⏳ **Tiếp theo** |
-| G2 | Go: tạo snapshot 2.0 từ DB + kiểm tra (JSON Schema + kiểm tra ngữ nghĩa như `validate.py`). Xong khi khớp `db/seeds/large.snapshot.json` | ⏳ |
+| G1 | Go: khung project (go.mod, main.go, config, pgxpool, sqlc, layout + htmx + Tailwind, middleware, test với `timetable_gotest`) | ✅ |
+| **G2** | Go: tạo snapshot 2.0 từ DB + kiểm tra (JSON Schema + kiểm tra ngữ nghĩa như `validate.py`). Xong khi khớp `db/seeds/large.snapshot.json` | ⏳ **Tiếp theo** |
 | G3 | Go: tạo run (params theo `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ⏳ |
 | G4 | Go: CRUD danh mục, gồm sinh viên và học thêm; đổi lỗi DB thành thông báo dễ hiểu | ⏳ |
 | G5 | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo, cảnh báo thiếu GV/phòng | ⏳ |
 | G6 | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
-Test: **112 passed** (`cd solver && uv run pytest`). Trong đó 11 test worker cần Postgres, không có thì tự skip.
+Test: **112 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
+**12 passed** cho Go (`cd admin && go test ./...`), trong đó 2 test tích hợp dùng `timetable_gotest`, không có DB thì tự skip.
 
 Kết quả đã đo, dữ liệu có 5% sinh viên học lại (phạt mềm, càng nhỏ càng tốt; mọi lịch GA đều 0 vi phạm cứng kể cả H10;
 chi tiết và số trước khi có sinh viên ở [docs/decisions.md](docs/decisions.md) §6):
@@ -68,8 +69,8 @@ GA không có tìm kiếm cục bộ thì thất bại. Min-conflicts cần bư�
 
 Việc còn để ngỏ:
 - Công nghệ Go đã chốt (chi tiết [docs/decisions.md](docs/decisions.md) §8): `html/template` + htmx, Tailwind
-  (standalone CLI, cần hỏi trước khi tải), Chart.js, sqlc + pgx/v5, santhosh-tekuri/jsonschema/v6, SSE đọc
-  `run_progress` mỗi giây. **Không** xuất file lịch, **không** có `result.schema.json`.
+  (standalone CLI), Chart.js, sqlc + pgx/v5, santhosh-tekuri/jsonschema/v6, SSE đọc `run_progress` mỗi giây.
+  **Không** xuất file lịch, **không** có `result.schema.json`. htmx/Chart.js/Tailwind đã tải về ở G1.
 - Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không?
 - Đã bỏ hẳn (2026-11-16, chủ repo quyết định), không đề xuất lại: lịch thi, chia kỳ làm 2 nửa (Cách B),
   cho GA chọn độ dài buổi, benchmark ITC-2007.
@@ -82,13 +83,19 @@ docker compose up -d db
 docker compose run --rm migrate up
 docker compose exec -T db psql -U timetable -d timetable -v ON_ERROR_STOP=1 < db/seeds/large.sql
 cd solver && uv sync && uv run pytest
+cd ../admin && go test ./... && go run ./cmd/admin     # http://localhost:8080
 ```
+
+`admin/bin/tailwindcss.exe` (bản standalone, ~111 MB) **không được commit**: máy mới tải lại từ
+https://github.com/tailwindlabs/tailwindcss/releases/latest rồi build CSS, xem [admin/README.md](admin/README.md).
 
 Cần Docker, [uv](https://docs.astral.sh/uv/) và Go. Trên máy cũ, uv nằm ở `~/.local/bin/uv` và có thể không có
 trong PATH của phiên Claude; khi đó gọi bằng đường dẫn đầy đủ.
 
 Cài Go (không cần sudo): tải bản linux-amd64 mới nhất từ https://go.dev/dl/, kiểm tra sha256, giải nén vào `~/.local`
 (được `~/.local/go`), thêm `$HOME/.local/go/bin` và `$HOME/go/bin` vào PATH. Máy cũ đang dùng go1.27.4.
+**Không cần đúng phiên bản:** `admin/go.mod` khai báo `go 1.25` và cơ chế toolchain tự tải bản phù hợp,
+nên một bản Go cũ hơn (đã thử go1.22.4 trên Windows) vẫn build được, chỉ cần đủ chỗ trống trên đĩa.
 VSCode cần extension "Go" (Go Team at Google), extension sẽ đề nghị cài `gopls`.
 sqlc không cài vào máy: chạy qua Docker bằng `docker compose run --rm sqlc generate` (image `sqlc/sqlc:1.31.1`).
 

@@ -1,0 +1,27 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    # Migration là nguồn sự thật duy nhất của schema: sqlc đọc thẳng từ đó, không có file schema riêng.
+    schema: "../db/migrations"
+    queries: "internal/db/queries"
+    gen:
+      go:
+        package: "store"
+        out: "internal/db/store"
+        sql_package: "pgx/v5"
+        emit_prepared_queries: false
+        emit_interface: false
+        emit_empty_slices: true
+        emit_pointers_for_null_types: true
+        overrides:
+          # Mặc định sqlc trả pgtype.Date / pgtype.Timestamptz. Những kiểu đó lọt lên tới service và
+          # template thì rất rườm rà, nên map thẳng về time.Time (cột NULL được thì dùng con trỏ).
+          - db_type: "date"
+            go_type: "time.Time"
+          - db_type: "timestamptz"
+            go_type: "time.Time"
+          - db_type: "timestamptz"
+            nullable: true
+            go_type:
+              type: "time.Time"
+              pointer: true
