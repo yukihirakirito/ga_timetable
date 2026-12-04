@@ -33,6 +33,66 @@ func (q *Queries) AddHoliday(ctx context.Context, arg AddHolidayParams) (int64, 
 	return result.RowsAffected(), nil
 }
 
+const addSemesterClass = `-- name: AddSemesterClass :exec
+INSERT INTO semester_classes (semester_id, class_id, term_no)
+VALUES ($1, $2, $3)
+`
+
+type AddSemesterClassParams struct {
+	SemesterID int32
+	ClassID    int32
+	TermNo     int16
+}
+
+func (q *Queries) AddSemesterClass(ctx context.Context, arg AddSemesterClassParams) error {
+	_, err := q.db.Exec(ctx, addSemesterClass, arg.SemesterID, arg.ClassID, arg.TermNo)
+	return err
+}
+
+const copySemesterClasses = `-- name: CopySemesterClasses :one
+WITH src AS (
+    SELECT sc.class_id,
+           sc.term_no + 1 AS term_no,
+           (SELECT max(ci.term_no) FROM curriculum_items ci
+             WHERE ci.major_id = c.major_id) AS max_term
+    FROM semester_classes sc
+             JOIN student_classes c ON c.id = sc.class_id
+    WHERE sc.semester_id = $1
+), ins AS (
+    INSERT INTO semester_classes (semester_id, class_id, term_no)
+    SELECT $2, src.class_id, src.term_no
+    FROM src
+    WHERE src.term_no <= src.max_term
+    ON CONFLICT DO NOTHING
+    RETURNING class_id
+)
+SELECT (SELECT count(*) FROM ins)                                                AS added,
+       (SELECT count(*) FROM src WHERE max_term IS NULL OR term_no > max_term)  AS finished,
+       ((SELECT count(*) FROM src WHERE term_no <= max_term)
+            - (SELECT count(*) FROM ins))::bigint                               AS existing
+`
+
+type CopySemesterClassesParams struct {
+	SourceID int32
+	TargetID int32
+}
+
+type CopySemesterClassesRow struct {
+	Added    int64
+	Finished int64
+	Existing int64
+}
+
+// Copies the classes of another semester one term further on: the usual way to start the next
+// semester. Classes past the last term of their curriculum have finished and are left out.
+// Classes already in the target keep their term, so running it again changes nothing.
+func (q *Queries) CopySemesterClasses(ctx context.Context, arg CopySemesterClassesParams) (CopySemesterClassesRow, error) {
+	row := q.db.QueryRow(ctx, copySemesterClasses, arg.SourceID, arg.TargetID)
+	var i CopySemesterClassesRow
+	err := row.Scan(&i.Added, &i.Finished, &i.Existing)
+	return i, err
+}
+
 const createSemester = `-- name: CreateSemester :one
 INSERT INTO semesters (name, start_date, end_date, study_weeks, exam_weeks)
 VALUES ($1, $2, $3, $4, $5)
@@ -73,6 +133,74 @@ func (q *Queries) DeleteSemester(ctx context.Context, id int32) (int64, error) {
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const getClassMaxTerm = `-- name: GetClassMaxTerm :one
+SELECT c.code,
+       (SELECT coalesce(max(ci.term_no), 0) FROM curriculum_items ci
+         WHERE ci.major_id = c.major_id)::int AS max_term
+FROM student_classes c
+WHERE c.id = $1
+`
+
+type GetClassMaxTermRow struct {
+	Code    string
+	MaxTerm int32
+}
+
+func (q *Queries) GetClassMaxTerm(ctx context.Context, id int32) (GetClassMaxTermRow, error) {
+	row := q.db.QueryRow(ctx, getClassMaxTerm, id)
+	var i GetClassMaxTermRow
+	err := row.Scan(&i.Code, &i.MaxTerm)
+	return i, err
+}
+
+const getSemesterClassImpact = `-- name: GetSemesterClassImpact :one
+SELECT c.code, sc.term_no,
+       (SELECT count(*) FROM course_sections cs
+         WHERE cs.semester_id = sc.semester_id AND cs.class_id = sc.class_id) AS sections,
+       (SELECT count(*) FROM extra_enrollments e
+          JOIN course_sections cs ON cs.id = e.section_id
+         WHERE cs.semester_id = sc.semester_id AND cs.class_id = sc.class_id) AS extras,
+       (SELECT count(DISTINCT x.run_id)
+          FROM (SELECT run_id, section_id FROM section_assignments
+                UNION ALL SELECT run_id, section_id FROM template_sessions
+                UNION ALL SELECT run_id, section_id FROM calendar_sessions) x
+          JOIN course_sections cs ON cs.id = x.section_id
+         WHERE cs.semester_id = sc.semester_id AND cs.class_id = sc.class_id) AS runs
+FROM semester_classes sc
+         JOIN student_classes c ON c.id = sc.class_id
+WHERE sc.semester_id = $1
+  AND sc.class_id = $2
+`
+
+type GetSemesterClassImpactParams struct {
+	SemesterID int32
+	ClassID    int32
+}
+
+type GetSemesterClassImpactRow struct {
+	Code     string
+	TermNo   int16
+	Sections int64
+	Extras   int64
+	Runs     int64
+}
+
+// What removing a class from the semester takes with it. runs counts the runs that scheduled one
+// of its sections: any of them makes the three ON DELETE RESTRICT keys of migration 000005 refuse
+// the cascade.
+func (q *Queries) GetSemesterClassImpact(ctx context.Context, arg GetSemesterClassImpactParams) (GetSemesterClassImpactRow, error) {
+	row := q.db.QueryRow(ctx, getSemesterClassImpact, arg.SemesterID, arg.ClassID)
+	var i GetSemesterClassImpactRow
+	err := row.Scan(
+		&i.Code,
+		&i.TermNo,
+		&i.Sections,
+		&i.Extras,
+		&i.Runs,
+	)
+	return i, err
 }
 
 const getSemesterSummary = `-- name: GetSemesterSummary :one
@@ -164,6 +292,102 @@ func (q *Queries) HolidaysOutside(ctx context.Context, arg HolidaysOutsideParams
 	return items, nil
 }
 
+const listClassesNotInSemester = `-- name: ListClassesNotInSemester :many
+SELECT c.id, c.code, m.code AS major_code,
+       (SELECT coalesce(max(ci.term_no), 0) FROM curriculum_items ci
+         WHERE ci.major_id = c.major_id)::int AS max_term
+FROM student_classes c
+         JOIN majors m ON m.id = c.major_id
+WHERE NOT EXISTS (SELECT 1 FROM semester_classes sc WHERE sc.semester_id = $1 AND sc.class_id = c.id)
+ORDER BY c.code
+`
+
+type ListClassesNotInSemesterRow struct {
+	ID        int32
+	Code      string
+	MajorCode string
+	MaxTerm   int32
+}
+
+func (q *Queries) ListClassesNotInSemester(ctx context.Context, semesterID int32) ([]ListClassesNotInSemesterRow, error) {
+	rows, err := q.db.Query(ctx, listClassesNotInSemester, semesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClassesNotInSemesterRow{}
+	for rows.Next() {
+		var i ListClassesNotInSemesterRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.MajorCode,
+			&i.MaxTerm,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSemesterClasses = `-- name: ListSemesterClasses :many
+SELECT c.id, c.code, m.code AS major_code, sc.term_no,
+       (SELECT count(*) FROM students st WHERE st.class_id = c.id) AS students,
+       (SELECT count(*) FROM course_sections cs
+         WHERE cs.semester_id = sc.semester_id AND cs.class_id = c.id) AS sections,
+       (SELECT coalesce(max(ci.term_no), 0) FROM curriculum_items ci
+         WHERE ci.major_id = c.major_id)::int AS max_term
+FROM semester_classes sc
+         JOIN student_classes c ON c.id = sc.class_id
+         JOIN majors m ON m.id = c.major_id
+WHERE sc.semester_id = $1
+ORDER BY c.code
+`
+
+type ListSemesterClassesRow struct {
+	ID        int32
+	Code      string
+	MajorCode string
+	TermNo    int16
+	Students  int64
+	Sections  int64
+	MaxTerm   int32
+}
+
+// max_term is the last term of the class's curriculum, 0 when its major has none yet; terms past
+// it would generate no sections.
+func (q *Queries) ListSemesterClasses(ctx context.Context, semesterID int32) ([]ListSemesterClassesRow, error) {
+	rows, err := q.db.Query(ctx, listSemesterClasses, semesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSemesterClassesRow{}
+	for rows.Next() {
+		var i ListSemesterClassesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Code,
+			&i.MajorCode,
+			&i.TermNo,
+			&i.Students,
+			&i.Sections,
+			&i.MaxTerm,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSemesterSummaries = `-- name: ListSemesterSummaries :many
 
 SELECT s.id, s.name, s.start_date, s.end_date, s.study_weeks, s.exam_weeks, s.published_run_id,
@@ -232,6 +456,46 @@ type RemoveHolidayParams struct {
 
 func (q *Queries) RemoveHoliday(ctx context.Context, arg RemoveHolidayParams) (int64, error) {
 	result, err := q.db.Exec(ctx, removeHoliday, arg.SemesterID, arg.Date)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const removeSemesterClass = `-- name: RemoveSemesterClass :execrows
+DELETE FROM semester_classes
+WHERE semester_id = $1
+  AND class_id = $2
+`
+
+type RemoveSemesterClassParams struct {
+	SemesterID int32
+	ClassID    int32
+}
+
+func (q *Queries) RemoveSemesterClass(ctx context.Context, arg RemoveSemesterClassParams) (int64, error) {
+	result, err := q.db.Exec(ctx, removeSemesterClass, arg.SemesterID, arg.ClassID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const setSemesterClassTerm = `-- name: SetSemesterClassTerm :execrows
+UPDATE semester_classes
+SET term_no = $3
+WHERE semester_id = $1
+  AND class_id = $2
+`
+
+type SetSemesterClassTermParams struct {
+	SemesterID int32
+	ClassID    int32
+	TermNo     int16
+}
+
+func (q *Queries) SetSemesterClassTerm(ctx context.Context, arg SetSemesterClassTermParams) (int64, error) {
+	result, err := q.db.Exec(ctx, setSemesterClassTerm, arg.SemesterID, arg.ClassID, arg.TermNo)
 	if err != nil {
 		return 0, err
 	}

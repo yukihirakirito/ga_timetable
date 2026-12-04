@@ -31,6 +31,16 @@ type Store interface {
 	ListHolidays(ctx context.Context, semesterID int32) ([]store.ListHolidaysRow, error)
 	AddHoliday(ctx context.Context, arg store.AddHolidayParams) (int64, error)
 	RemoveHoliday(ctx context.Context, arg store.RemoveHolidayParams) (int64, error)
+
+	ListSemesters(ctx context.Context) ([]store.Semester, error)
+	ListSemesterClasses(ctx context.Context, semesterID int32) ([]store.ListSemesterClassesRow, error)
+	ListClassesNotInSemester(ctx context.Context, semesterID int32) ([]store.ListClassesNotInSemesterRow, error)
+	GetClassMaxTerm(ctx context.Context, id int32) (store.GetClassMaxTermRow, error)
+	AddSemesterClass(ctx context.Context, arg store.AddSemesterClassParams) error
+	SetSemesterClassTerm(ctx context.Context, arg store.SetSemesterClassTermParams) (int64, error)
+	GetSemesterClassImpact(ctx context.Context, arg store.GetSemesterClassImpactParams) (store.GetSemesterClassImpactRow, error)
+	RemoveSemesterClass(ctx context.Context, arg store.RemoveSemesterClassParams) (int64, error)
+	CopySemesterClasses(ctx context.Context, arg store.CopySemesterClassesParams) (store.CopySemesterClassesRow, error)
 }
 
 type Service struct {
