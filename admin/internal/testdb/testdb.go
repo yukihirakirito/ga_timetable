@@ -5,12 +5,18 @@
 // Each calling package gets its own database, `timetable_gotest_<package>`: `go test ./...` runs
 // packages in parallel, and a shared database would be dropped by one package while another is
 // still using it.
+//
+// Git worktrees share one PostgreSQL, so each sets TEST_DB_SUFFIX (in its .env) and gets
+// `timetable_gotest_<package>_<suffix>`. Without it, two checkouts testing the same package would
+// drop each other's database mid-run.
 package testdb
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"sort"
 	"sync"
@@ -66,6 +72,20 @@ func dbName(skip int) string {
 	return Prefix + "_" + filepath.Base(filepath.Dir(file))
 }
 
+var suffixPattern = regexp.MustCompile(`^[a-z0-9_]+$`)
+
+// suffixed appends the worktree suffix to name. The result goes unquoted into DROP DATABASE,
+// so the suffix is limited to characters that need no quoting.
+func suffixed(name, suffix string) (string, error) {
+	if suffix == "" {
+		return name, nil
+	}
+	if !suffixPattern.MatchString(suffix) {
+		return "", fmt.Errorf("TEST_DB_SUFFIX %q: use only a-z, 0-9 and _", suffix)
+	}
+	return name + "_" + suffix, nil
+}
+
 func setup(t *testing.T, seed, name string) string {
 	t.Helper()
 	mu.Lock()
@@ -79,6 +99,14 @@ func setup(t *testing.T, seed, name string) string {
 		t.Fatal(err)
 	}
 	env := config.Dotenv(root)
+	suffix := os.Getenv("TEST_DB_SUFFIX")
+	if suffix == "" {
+		suffix = env["TEST_DB_SUFFIX"]
+	}
+	dbname, err := suffixed(name, suffix)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
@@ -88,18 +116,18 @@ func setup(t *testing.T, seed, name string) string {
 		t.Skipf("postgres unreachable (docker compose up -d db): %v", err)
 	}
 	// DROP/CREATE DATABASE cannot run inside a transaction, hence plain Exec.
-	if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+name+" WITH (FORCE)"); err != nil {
-		t.Fatalf("drop %s: %v", name, err)
+	if _, err := admin.Exec(ctx, "DROP DATABASE IF EXISTS "+dbname+" WITH (FORCE)"); err != nil {
+		t.Fatalf("drop %s: %v", dbname, err)
 	}
-	if _, err := admin.Exec(ctx, "CREATE DATABASE "+name); err != nil {
-		t.Fatalf("create %s: %v", name, err)
+	if _, err := admin.Exec(ctx, "CREATE DATABASE "+dbname); err != nil {
+		t.Fatalf("create %s: %v", dbname, err)
 	}
 	_ = admin.Close(ctx)
 
-	url := config.DatabaseURL(env, name)
+	url := config.DatabaseURL(env, dbname)
 	conn, err := pgx.Connect(ctx, url)
 	if err != nil {
-		t.Fatalf("connect to %s: %v", name, err)
+		t.Fatalf("connect to %s: %v", dbname, err)
 	}
 	defer func() { _ = conn.Close(ctx) }()
 

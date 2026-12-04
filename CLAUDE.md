@@ -34,7 +34,41 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
   Phải dùng tài khoản cá nhân (`yukihirakirito`), **không bao giờ** dùng tài khoản công ty `mor-dont`.
   Mỗi máy cần đặt riêng cho repo này `user.name`/`user.email` cá nhân và `core.sshCommand` trỏ tới SSH key cá nhân.
 
-## Trạng thái (cập nhật 2026-11-16)
+## Làm song song (git worktree)
+
+Nhiều phiên Claude Code chạy cùng lúc, mỗi phiên một thư mục (git worktree) và một nhánh. Các worktree
+dùng chung lịch sử `.git`, chung PostgreSQL và DB `timetable`.
+
+| Thư mục | Nhánh | `ADMIN_ADDR` | `TEST_DB_SUFFIX` | Phiên |
+|---|---|---|---|---|
+| `D:\project\ga_timetable` | `main` | `:8080` | (không đặt) | điều phối: rà soát, merge, CLAUDE.md, chạy `pytest` |
+| `D:\project\ga_timetable-g5` | `g5` | `:8085` | `g5` | G5 |
+| `D:\project\ga_timetable-g6` | `g6` | `:8086` | `g6` | G6 |
+
+Luật cho phiên trong worktree:
+- **Chỉ commit vào nhánh của mình**, khi chủ repo bảo. Không merge, không rebase `main`, không push.
+  Phiên điều phối rà soát rồi merge vào `main` và giải mọi xung đột ở đó.
+- **Không chạy migration trên DB `timetable`.** Docker Compose coi worktree là một project khác, nên
+  `docker compose run --rm migrate up` hay `up -d db` ở worktree báo trùng cổng 5432: đó là chốt an toàn,
+  đừng "sửa" nó. Cần migration mới thì báo phiên điều phối để giữ số thứ tự; migration của nhánh chỉ chạy
+  trên DB test. `docker compose run --rm sqlc generate` vẫn chạy bình thường.
+- Xem DB chung từ worktree: `docker compose -p ga_timetable exec -T db psql -U timetable -d timetable`.
+- File dùng chung, sửa ít nhất có thể: `cmd/admin/main.go` (một dòng nối handler), `layout.html` (một link
+  nav), `funcs` trong `internal/web/web.go`, CLAUDE.md (chỉ dòng mốc của mình), `docs/decisions.md` (chỉ
+  thêm bullet). `app.css` và `internal/db/store/*` là file sinh ra: xung đột thì sinh lại, không sửa tay.
+- G5 thử trên **một học kỳ mới**, không đụng học kỳ 1 (run 1 và 34 có lịch ở đó, G6 dùng để thử).
+
+Tạo lại một worktree (từ thư mục chính, ví dụ cho `g7`):
+
+```bash
+git worktree add -b g7 ../ga_timetable-g7 main
+cp .env ../ga_timetable-g7/.env           # rồi thêm TEST_DB_SUFFIX=g7 và ADMIN_ADDR=:8087
+cp admin/bin/tailwindcss.exe ../ga_timetable-g7/admin/bin/
+```
+
+Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -d g7`.
+
+## Trạng thái (cập nhật 2026-12-04)
 
 | Mốc | Nội dung | Trạng thái |
 |---|---|---|
@@ -52,13 +86,13 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 | G2 | Go: tạo snapshot 2.0 từ DB + kiểm tra (JSON Schema + kiểm tra ngữ nghĩa như `validate.py`). Xong khi khớp `db/seeds/large.snapshot.json` | ✅ |
 | G3 | Go: tạo run (form sinh từ `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ✅ |
 | G4 | Go: CRUD danh mục (khung chung `internal/catalog` cho 8 danh mục phẳng + 4 màn hình quan hệ), `internal/dberr` đổi lỗi DB thành thông báo dễ hiểu, trang kiểm tra dữ liệu | ✅ |
-| **G5** | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo. Phần cảnh báo thiếu GV/phòng **đã làm ở G4** (`/catalog/check`) | ⏳ **Tiếp theo** |
-| G6 | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ |
+| **G5** | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo. Phần cảnh báo thiếu GV/phòng **đã làm ở G4** (`/catalog/check`) | ⏳ **Đang làm** (worktree `g5`) |
+| **G6** | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Thứ tự: kiểm tra trùng bằng SQL → lưới một đối tượng (Thứ 2–7) → bảng tổng → so sánh → công bố. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ **Đang làm** (worktree `g6`) |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
 Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
-**196 passed** cho Go (`cd admin && go test ./...`: 64 hàm test, phần còn lại là subtest), trong đó các test
-tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 65 ca: mỗi
+**200 passed** cho Go (`cd admin && go test ./...`: 65 hàm test, phần còn lại là subtest), trong đó các test
+tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 68 ca: mỗi
 thông báo lỗi DB phải do PostgreSQL thật sinh ra mới được tính.
 
 Kết quả đã đo, dữ liệu có 5% sinh viên học lại (phạt mềm, càng nhỏ càng tốt; mọi lịch GA đều 0 vi phạm cứng kể cả H10;

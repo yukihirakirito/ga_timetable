@@ -269,7 +269,8 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     4. Kiểm tra trùng lịch bằng SQL trên dữ liệu thật, độc lập với GA: lớp, sinh viên, giảng viên, phòng.
   - **Test:** database riêng `timetable_gotest_<package>` (Python dùng `timetable_test`). Mỗi package test
     có database riêng vì `go test ./...` chạy các package song song; dùng chung một database thì package này
-    xoá database khi package kia đang dùng dở.
+    xoá database khi package kia đang dùng dở. Cùng lý do đó giữa các git worktree: mỗi worktree đặt
+    `TEST_DB_SUFFIX` nên được `timetable_gotest_<package>_<hậu tố>` (2026-12-04).
   - **Truy cập DB:** **sqlc + pgx/v5**, không dùng ORM. Viết SQL trong `admin/internal/db/queries/*.sql`,
     `sqlc generate` sinh code Go có kiểu từ chính `db/migrations/` (migration là nguồn sự thật duy nhất của schema).
     sqlc chạy qua Docker như golang-migrate, không cài vào máy. Code sinh ra không sửa tay.
