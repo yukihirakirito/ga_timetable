@@ -1,0 +1,73 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+    {{ if .Errors }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Chưa tạo được lần chạy</div>
+            <ul class="mt-1 list-inside list-disc space-y-0.5 text-rose-700">
+                {{ range .Errors }}<li>{{ . }}</li>{{ end }}
+            </ul>
+        </div>
+    {{ end }}
+
+    <form method="post" action="/runs" class="max-w-4xl space-y-6">
+        <section class="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Học kỳ</h2>
+            <select name="semester_id" required
+                    class="w-full max-w-sm rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                {{ range .Semesters }}
+                    <option value="{{ .ID }}" {{ if eq .ID $.SemesterID }}selected{{ end }}>{{ .Name }}</option>
+                {{ else }}
+                    <option value="">Chưa có học kỳ nào</option>
+                {{ end }}
+            </select>
+            <p class="mt-2 text-xs text-slate-500">
+                Dữ liệu đầu vào (input_snapshot) được đóng băng ngay lúc tạo run, nên sửa danh mục về sau
+                không làm đổi kết quả của run này.
+            </p>
+        </section>
+
+        {{ range .Sections }}
+            <section class="rounded-lg border border-slate-200 bg-white p-4">
+                <h2 class="mb-3 text-sm font-semibold text-slate-900">{{ .Title }}</h2>
+                <div class="grid gap-x-6 gap-y-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {{ range .Fields }}
+                        <div>
+                            {{ if eq .Kind "bool" }}
+                                <label class="flex items-center gap-2 py-1.5 text-sm">
+                                    <input type="checkbox" name="{{ .Key }}" value="true" {{ if .Checked }}checked{{ end }}
+                                           class="h-4 w-4 rounded border-slate-300">
+                                    <span class="font-medium text-slate-700">{{ .Name }}</span>
+                                </label>
+                            {{ else }}
+                                <label for="{{ .Key }}" class="block text-sm font-medium text-slate-700">
+                                    {{ .Name }}
+                                    {{ if .Range }}<span class="ml-1 font-normal text-slate-400">{{ .Range }}</span>{{ end }}
+                                </label>
+                                <input type="number" id="{{ .Key }}" name="{{ .Key }}" value="{{ .Value }}"
+                                       step="{{ .Step }}"
+                                       {{ if .Min }}min="{{ .Min }}"{{ end }}{{ if .Max }} max="{{ .Max }}"{{ end }}
+                                       class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm tabular-nums {{ if .Error }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+                            {{ end }}
+                            <p class="mt-0.5 text-xs {{ if .Error }}text-rose-600{{ else }}text-slate-500{{ end }}">
+                                {{ if .Error }}{{ .Error }}{{ else }}{{ .Label }}{{ end }}
+                            </p>
+                        </div>
+                    {{ end }}
+                </div>
+            </section>
+        {{ end }}
+
+        <div class="flex items-center gap-3">
+            <button type="submit" class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                Tạo và đưa vào hàng đợi
+            </button>
+            <a href="/runs" class="text-sm text-slate-600 underline">Huỷ</a>
+            <span class="text-xs text-slate-500">Bỏ trống một ô thì lấy giá trị mặc định của hợp đồng.</span>
+        </div>
+    </form>
+{{ end }}

@@ -19,6 +19,8 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/dashboard"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db/store"
+	"github.com/yukihirakirito/ga_timetable/admin/internal/runs"
+	"github.com/yukihirakirito/ga_timetable/admin/internal/snapshot"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
@@ -56,6 +58,17 @@ func run(log *slog.Logger) error {
 		return err
 	}
 
+	// Hai hợp đồng JSON ở contracts/ được nạp một lần lúc khởi động: file hỏng thì chương trình
+	// chết ngay thay vì để người dùng bấm "tạo run" mới phát hiện.
+	validator, err := snapshot.NewValidator(snapshot.SchemaPath(cfg.RepoRoot))
+	if err != nil {
+		return err
+	}
+	paramsSchema, err := runs.NewParamsSchema(runs.ParamsSchemaPath(cfg.RepoRoot))
+	if err != nil {
+		return err
+	}
+
 	queries := store.New(pool)
 
 	mux := http.NewServeMux()
@@ -71,6 +84,7 @@ func run(log *slog.Logger) error {
 		_, _ = w.Write([]byte("ok"))
 	})
 	dashboard.NewHandler(dashboard.NewService(queries), renderer).Routes(mux)
+	runs.NewHandler(runs.NewService(queries, paramsSchema, validator), renderer, log).Routes(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

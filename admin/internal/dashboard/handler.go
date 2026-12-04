@@ -24,13 +24,14 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 // viewModel gom mọi thứ layout và trang cần. Layout dùng Title + DBOnline, trang dùng phần còn lại.
 type viewModel struct {
 	Title    string
+	Nav      string // mục đang xem trên thanh điều hướng
 	DBOnline bool
 	Error    string
 	Overview
 }
 
 func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
-	vm := viewModel{Title: "Tổng quan", DBOnline: true}
+	vm := viewModel{Title: "Tổng quan", Nav: "home", DBOnline: true}
 
 	data, err := h.service.Overview(r.Context())
 	if err != nil {

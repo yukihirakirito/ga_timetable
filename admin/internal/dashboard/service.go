@@ -51,23 +51,6 @@ type Run struct {
 	FinishedAt     time.Time
 }
 
-// StatusClass trả về class Tailwind cho nhãn trạng thái; để ở đây thay vì nhét if lồng nhau
-// trong template.
-func (r Run) StatusClass() string {
-	switch r.Status {
-	case "DONE":
-		return "bg-emerald-50 text-emerald-700"
-	case "RUNNING":
-		return "bg-sky-50 text-sky-700"
-	case "PENDING":
-		return "bg-slate-100 text-slate-600"
-	case "CANCELLED":
-		return "bg-amber-50 text-amber-700"
-	default: // FAILED
-		return "bg-rose-50 text-rose-700"
-	}
-}
-
 type Overview struct {
 	Cards     []Card
 	Semesters []Semester

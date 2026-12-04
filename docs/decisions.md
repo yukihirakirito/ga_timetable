@@ -228,10 +228,13 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
 
 - **Go** (`admin/`): CRUD danh mục (gồm sinh viên, học thêm), cấu hình học kỳ, tạo job, xem lịch. Không phân quyền,
   **không xuất file**. Công nghệ đã chốt (2026-11-16):
-  - **Giao diện:** render phía server bằng `html/template` + **htmx** (extension SSE cho tiến độ GA). Không SPA, không Node.
+  - **Giao diện:** render phía server bằng `html/template` + **htmx** (gửi form, nút huỷ, thay một mảnh trang). Không SPA, không Node.
     CSS bằng **Tailwind** (standalone CLI, không cần Node); biểu đồ hội tụ bằng **Chart.js**. htmx và Chart.js nhúng vào
     binary (`go:embed`), không dùng CDN.
   - **Tiến độ:** handler SSE đọc `run_progress` mỗi giây (theo `generation` lớn nhất đã gửi); không dùng LISTEN/NOTIFY.
+    Trang tiến độ mở **một `EventSource` thuần**: mỗi tick nhận một JSON (trạng thái run + các thế hệ mới), JS thêm
+    điểm vào Chart.js và cập nhật `textContent`. **Không** dùng htmx SSE extension: dữ liệu tiến độ là số để vẽ biểu
+    đồ chứ không phải HTML, đi qua JSON thì không phải lo escape và chỉ cần một kết nối (G3, 2026-12-03).
   - **Xem lịch** (mốc cuối, quan trọng nhất): theo một run, chọn tuần mẫu hoặc tuần 1–15.
     1. Thời khoá biểu một đối tượng (lưới Thứ 2–7 × tiết 1–12): theo lớp, sinh viên, giảng viên, phòng, môn.
     2. Bảng tổng: mỗi hàng một đối tượng, cột 6 ngày × 12 tiết, tô màu theo môn, ô trùng tô đỏ.
@@ -264,6 +267,10 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
   - Mọi UPDATE trạng thái đều kèm `status = 'RUNNING' AND worker_id = <mình>`, nên worker không ghi đè job đã bị huỷ
     hoặc bị đánh FAILED; transaction ghi kết quả bị rollback trong trường hợp đó.
   - `params` của run theo `contracts/run_params.schema.json`; thiếu thì lấy mặc định, key lạ thì FAILED.
+    Mặc định được khai báo **duy nhất** ở khoá `default` trong schema đó; test `test_schema_defaults_match_dataclasses`
+    chốt nó khớp `GAParams` / `Weights` bên Python. Go đọc schema để **sinh form tạo run** (thứ tự trường, nhãn,
+    khoảng giá trị, mặc định) và để lưu `params` ở dạng đã điền đủ mặc định, giống `worker.enqueue` - đổi mặc định
+    sau này không làm đổi nghĩa run cũ (G3, 2026-12-03).
   - Đo trên bộ `large`, 150 thế hệ: 92 s, 0 vi phạm cứng, ghi 5 805 buổi lịch thật; kiểm tra chéo bằng SQL
     không có trùng phòng / trùng giảng viên, mọi lớp-môn đủ 15 × TC tiết.
 - Một học kỳ có nhiều run; `semesters.published_run_id` trỏ tới lịch được công bố.

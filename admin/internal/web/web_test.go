@@ -11,6 +11,7 @@ import (
 
 type fakePage struct {
 	Title     string
+	Nav       string
 	DBOnline  bool
 	Error     string
 	Cards     []struct{ Label, Value string }
@@ -24,7 +25,7 @@ func TestRendererGhepTrangVaoLayout(t *testing.T) {
 		t.Fatalf("NewRenderer: %v", err)
 	}
 	w := httptest.NewRecorder()
-	r.Render(w, http.StatusOK, "dashboard.html", fakePage{Title: "Tổng quan", DBOnline: true})
+	r.Render(w, http.StatusOK, "dashboard.html", fakePage{Title: "Tổng quan", Nav: "home", DBOnline: true})
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("status = %d, muốn 200", w.Code)
@@ -118,5 +119,16 @@ func TestChainChayDungThuTu(t *testing.T) {
 
 	if got := strings.Join(order, ","); got != "A,B,handler" {
 		t.Errorf("thứ tự = %s, muốn A,B,handler", got)
+	}
+}
+
+func TestStatusClassTheoTrangThai(t *testing.T) {
+	cases := map[string]string{
+		"DONE": "emerald", "RUNNING": "sky", "PENDING": "slate", "CANCELLED": "amber", "FAILED": "rose",
+	}
+	for status, want := range cases {
+		if got := StatusClass(status); !strings.Contains(got, want) {
+			t.Errorf("%s -> %q, muốn chứa %q", status, got, want)
+		}
 	}
 }

@@ -62,7 +62,7 @@ func TestOverviewDungSoLieuVaThuTuThe(t *testing.T) {
 func TestOverviewDoiCotNullThanhGachNgang(t *testing.T) {
 	now := time.Now()
 	s := NewService(fakeStore{runs: []store.ListRecentRunsRow{
-		{ID: 7, Status: "PENDING", CreatedAt: now},                     // chưa chạy: fitness, finished_at đều NULL
+		{ID: 7, Status: "PENDING", CreatedAt: now}, // chưa chạy: fitness, finished_at đều NULL
 		{ID: 8, Status: "DONE", CreatedAt: now, BestFitness: ptr(1198.1), HardViolations: ptr(int32(0))},
 	}})
 
@@ -78,17 +78,6 @@ func TestOverviewDoiCotNullThanhGachNgang(t *testing.T) {
 	}
 	if out.Runs[1].Fitness != "1198.1" || out.Runs[1].HardViolations != "0" {
 		t.Errorf("run DONE: fitness=%q cứng=%q", out.Runs[1].Fitness, out.Runs[1].HardViolations)
-	}
-}
-
-func TestStatusClassTheoTrangThai(t *testing.T) {
-	cases := map[string]string{
-		"DONE": "emerald", "RUNNING": "sky", "PENDING": "slate", "CANCELLED": "amber", "FAILED": "rose",
-	}
-	for status, want := range cases {
-		if got := (Run{Status: status}).StatusClass(); !contains(got, want) {
-			t.Errorf("%s -> %q, muốn chứa %q", status, got, want)
-		}
 	}
 }
 

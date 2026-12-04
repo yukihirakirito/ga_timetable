@@ -1,8 +1,10 @@
+import json
+
 import pytest
 
 from solver.evaluate import Weights
 from solver.ga import GAParams
-from solver.params import ParamsError, params_to_dict, parse_params
+from solver.params import SCHEMA_PATH, ParamsError, params_to_dict, parse_params
 
 
 def test_defaults():
@@ -36,3 +38,23 @@ def test_rejects_invalid(raw, needle):
     with pytest.raises(ParamsError) as e:
         parse_params(raw)
     assert needle in str(e.value)
+
+
+def test_schema_defaults_match_dataclasses():
+    """Mặc định chỉ được khai báo một chỗ: khoá "default" trong schema.
+
+    Web quản trị (Go) đọc schema để điền form và để lưu params ở dạng đầy đủ, nên nếu mặc định
+    trong schema lệch với dataclass thì run do Go tạo sẽ chạy bằng tham số khác với run do CLI tạo.
+    """
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+
+    def defaults(section: str) -> dict:
+        props = schema["properties"][section]["properties"]
+        missing = [name for name, p in props.items() if "default" not in p]
+        assert not missing, f"{section}: thiếu khoá default cho {missing}"
+        return {name: p["default"] for name, p in props.items()}
+
+    assert defaults("ga") == GAParams().to_dict()
+    assert defaults("weights") == Weights().to_dict()
+    # Dạng đầy đủ mà Go lưu vào schedule_runs.params phải đi qua được parse_params.
+    assert parse_params({"ga": defaults("ga"), "weights": defaults("weights")}) == (GAParams(), Weights())

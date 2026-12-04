@@ -3,15 +3,13 @@ package snapshot
 import (
 	"encoding/json"
 	"fmt"
-	"os"
 	"path/filepath"
 	"sort"
-	"strings"
 	"time"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
-	"golang.org/x/text/language"
-	"golang.org/x/text/message"
+
+	"github.com/yukihirakirito/ga_timetable/admin/internal/contract"
 )
 
 // Bản Go của contracts/validate.py: JSON Schema cho cấu trúc, rồi kiểm tra chéo cho những ràng buộc
@@ -27,31 +25,15 @@ type Validator struct {
 	schema *jsonschema.Schema
 }
 
-// SchemaPath là đường dẫn tới hợp đồng dùng chung với Python. Không nhúng bằng go:embed vì file
-// nằm ngoài module admin/; giữ một bản duy nhất ở contracts/ quan trọng hơn là binary tự chứa.
+// SchemaPath là đường dẫn tới hợp đồng dùng chung với Python; đọc lúc chạy, xem internal/contract.
 func SchemaPath(repoRoot string) string {
 	return filepath.Join(repoRoot, "contracts", "input_snapshot.schema.json")
 }
 
 func NewValidator(schemaPath string) (*Validator, error) {
-	f, err := os.Open(schemaPath)
+	schema, err := contract.Compile(schemaPath, schemaID)
 	if err != nil {
-		return nil, fmt.Errorf("mở JSON Schema: %w", err)
-	}
-	defer func() { _ = f.Close() }()
-
-	doc, err := jsonschema.UnmarshalJSON(f)
-	if err != nil {
-		return nil, fmt.Errorf("đọc JSON Schema: %w", err)
-	}
-	c := jsonschema.NewCompiler()
-	c.AssertFormat() // bật kiểm tra format date / date-time như FormatChecker bên Python
-	if err := c.AddResource(schemaID, doc); err != nil {
-		return nil, fmt.Errorf("nạp JSON Schema: %w", err)
-	}
-	schema, err := c.Compile(schemaID)
-	if err != nil {
-		return nil, fmt.Errorf("biên dịch JSON Schema: %w", err)
+		return nil, err
 	}
 	return &Validator{schema: schema}, nil
 }
@@ -74,39 +56,7 @@ func (v *Validator) schemaErrors(s *Snapshot) []string {
 	if err := json.Unmarshal(raw, &inst); err != nil {
 		return []string{"schema: JSON sinh ra không đọc lại được: " + err.Error()}
 	}
-	err = v.schema.Validate(inst)
-	if err == nil {
-		return nil
-	}
-	var ve *jsonschema.ValidationError
-	if !asValidationError(err, &ve) {
-		return []string{"schema: " + err.Error()}
-	}
-	out := collectLeaves(ve, nil)
-	sort.Strings(out)
-	return out
-}
-
-func asValidationError(err error, target **jsonschema.ValidationError) bool {
-	ve, ok := err.(*jsonschema.ValidationError)
-	if ok {
-		*target = ve
-	}
-	return ok
-}
-
-// collectLeaves lấy các lỗi lá (lỗi cụ thể nhất) kèm vị trí trong snapshot, cho ra thông báo
-// cùng dạng với validate.py: "schema: /sections/3/size: ...".
-func collectLeaves(e *jsonschema.ValidationError, out []string) []string {
-	if len(e.Causes) == 0 {
-		p := message.NewPrinter(language.English)
-		return append(out, fmt.Sprintf("schema: /%s: %s",
-			strings.Join(e.InstanceLocation, "/"), e.ErrorKind.LocalizedString(p)))
-	}
-	for _, c := range e.Causes {
-		out = collectLeaves(c, out)
-	}
-	return out
+	return contract.Errors("schema", v.schema.Validate(inst))
 }
 
 // SemanticErrors kiểm tra những ràng buộc JSON Schema không diễn đạt được.
@@ -265,10 +215,10 @@ func studentGroupErrors(s *Snapshot, classes map[int]Class, sections map[int]Sec
 		ownSubjects[sec.ClassID][sec.SubjectID] = true
 	}
 
-	extraStudents := map[int]int{}      // lớp-môn -> số SV học thêm
-	withExtras := map[int]int{}         // lớp -> số SV có học thêm
-	seen := map[string]bool{}           // (lớp, tập lớp-môn học thêm) đã gặp
-	classOrder := make([]int, 0)        // giữ thứ tự để thông báo lỗi ổn định
+	extraStudents := map[int]int{} // lớp-môn -> số SV học thêm
+	withExtras := map[int]int{}    // lớp -> số SV có học thêm
+	seen := map[string]bool{}      // (lớp, tập lớp-môn học thêm) đã gặp
+	classOrder := make([]int, 0)   // giữ thứ tự để thông báo lỗi ổn định
 
 	for i, g := range s.StudentGroups {
 		tag := fmt.Sprintf("student_group %d (lớp %d)", i, g.ClassID)

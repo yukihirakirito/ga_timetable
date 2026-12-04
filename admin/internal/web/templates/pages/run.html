@@ -1,0 +1,161 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không đọc được dữ liệu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ else }}
+    {{ with .Run }}
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span id="run-status" class="rounded px-2 py-1 text-sm font-medium {{ statusclass .Status }}">{{ .Status }}</span>
+                <span class="text-sm text-slate-500">
+                    {{ .Semester }}
+                    {{ if .Worker }}· worker <code class="text-xs">{{ .Worker }}</code>{{ end }}
+                </span>
+            </div>
+            <div class="flex items-center gap-3">
+                <a href="/runs" class="text-sm text-slate-600 underline">Danh sách</a>
+                {{ if .CanCancel }}
+                    <button hx-post="/runs/{{ .ID }}/cancel"
+                            hx-confirm="Huỷ lần chạy #{{ .ID }}? Worker sẽ dừng ở thế hệ kế tiếp."
+                            class="rounded-md border border-rose-300 bg-white px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50">
+                        Huỷ lần chạy
+                    </button>
+                {{ end }}
+            </div>
+        </div>
+
+        {{ if .Error }}
+            <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm">
+                <div class="font-medium text-rose-800">Worker báo lỗi</div>
+                <pre class="mt-1 overflow-x-auto whitespace-pre-wrap text-xs text-rose-700">{{ .Error }}</pre>
+            </div>
+        {{ end }}
+
+        <section class="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+            <div class="rounded-lg border border-slate-200 bg-white p-4">
+                <div id="run-fitness" class="text-2xl font-semibold tabular-nums text-slate-900">{{ .Fitness }}</div>
+                <div class="mt-1 text-xs text-slate-500">Fitness (càng nhỏ càng tốt)</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4">
+                <div id="run-hard" class="text-2xl font-semibold tabular-nums text-slate-900">{{ .Hard }}</div>
+                <div class="mt-1 text-xs text-slate-500">Vi phạm cứng</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4">
+                <div id="run-soft" class="text-2xl font-semibold tabular-nums text-slate-900">{{ .Soft }}</div>
+                <div class="mt-1 text-xs text-slate-500">Phạt mềm</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4">
+                <div class="text-2xl font-semibold tabular-nums text-slate-900">
+                    <span id="run-generation">{{ if ge .LastGeneration 0 }}{{ .LastGeneration }}{{ else }}—{{ end }}</span>
+                    {{ if gt .Generations 0 }}<span class="text-sm font-normal text-slate-400">/ {{ .Generations }}</span>{{ end }}
+                </div>
+                <div class="mt-1 text-xs text-slate-500">Thế hệ</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4">
+                <div id="run-duration" class="text-2xl font-semibold tabular-nums text-slate-900">{{ .Duration }}</div>
+                <div class="mt-1 text-xs text-slate-500">Thời gian chạy</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-4">
+                <div class="text-2xl font-semibold tabular-nums text-slate-900">{{ .CalendarSessions }}</div>
+                <div class="mt-1 text-xs text-slate-500">Buổi lịch thật ({{ .TemplateSessions }} tuần mẫu)</div>
+            </div>
+        </section>
+
+        <section class="mt-6 rounded-lg border border-slate-200 bg-white p-4">
+            <div class="mb-3 flex items-center justify-between">
+                <h2 class="text-sm font-semibold text-slate-900">Đường hội tụ</h2>
+                <span id="progress-note" class="text-xs text-slate-500"></span>
+            </div>
+            <div id="progress" class="h-72"
+                 data-run-id="{{ .ID }}"
+                 data-from="-1"
+                 data-live="{{ if .Live }}1{{ else }}0{{ end }}">
+                <canvas id="progress-chart"></canvas>
+            </div>
+            <p class="mt-2 text-xs text-slate-500">
+                Trục fitness dùng thang log: điểm phạt lúc đầu toàn vi phạm cứng (mỗi vi phạm 10 000) nên lớn
+                hơn lúc cuối vài bậc.
+            </p>
+        </section>
+
+        <div class="mt-6 grid gap-6 lg:grid-cols-2">
+            <section class="rounded-lg border border-slate-200 bg-white p-4">
+                <h2 class="mb-3 text-sm font-semibold text-slate-900">Vi phạm của lịch kết quả</h2>
+                {{ if .Violations }}
+                    <table class="w-full text-sm">
+                        <thead class="text-left text-xs uppercase tracking-wide text-slate-500">
+                        <tr>
+                            <th class="pb-2 font-medium">Mã</th>
+                            <th class="pb-2 font-medium">Loại</th>
+                            <th class="pb-2 font-medium">Số lượng</th>
+                        </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                        {{ range .Violations }}
+                            <tr>
+                                <td class="py-1.5 font-medium text-slate-900">{{ .Code }}</td>
+                                <td class="py-1.5">
+                                    <span class="rounded px-1.5 py-0.5 text-xs font-medium
+                                        {{ if eq .Severity "HARD" }}bg-rose-50 text-rose-700{{ else }}bg-slate-100 text-slate-600{{ end }}">
+                                        {{ .Severity }}
+                                    </span>
+                                </td>
+                                <td class="py-1.5 tabular-nums text-slate-600">{{ .Count }}</td>
+                            </tr>
+                        {{ end }}
+                        </tbody>
+                    </table>
+                {{ else if eq .Status "DONE" }}
+                    <p class="text-sm text-emerald-700">Không có vi phạm nào.</p>
+                {{ else }}
+                    <p class="text-sm text-slate-400">Chưa có kết quả.</p>
+                {{ end }}
+            </section>
+
+            <section class="rounded-lg border border-slate-200 bg-white p-4">
+                <h2 class="mb-3 text-sm font-semibold text-slate-900">Mốc thời gian</h2>
+                <dl class="grid grid-cols-2 gap-y-2 text-sm">
+                    <dt class="text-slate-500">Tạo lúc</dt>
+                    <dd class="tabular-nums text-slate-800">{{ datetime .CreatedAt }}</dd>
+                    <dt class="text-slate-500">Bắt đầu</dt>
+                    <dd class="tabular-nums text-slate-800">{{ datetime .StartedAt }}</dd>
+                    <dt class="text-slate-500">Kết thúc</dt>
+                    <dd class="tabular-nums text-slate-800">{{ datetime .FinishedAt }}</dd>
+                    <dt class="text-slate-500">Heartbeat</dt>
+                    <dd class="tabular-nums text-slate-800">{{ datetime .Heartbeat }}</dd>
+                </dl>
+            </section>
+        </div>
+
+        <section class="mt-6">
+            <h2 class="mb-3 text-sm font-semibold text-slate-900">Tham số đã dùng</h2>
+            <div class="grid gap-6 lg:grid-cols-2">
+                {{ range .Params }}
+                    <div class="rounded-lg border border-slate-200 bg-white p-4">
+                        <div class="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">{{ .Title }}</div>
+                        <dl class="grid grid-cols-2 gap-y-1 text-sm">
+                            {{ range .Fields }}
+                                <dt class="text-slate-500" title="{{ .Label }}">{{ .Name }}</dt>
+                                <dd class="tabular-nums text-slate-800">
+                                    {{ if eq .Kind "bool" }}{{ if .Checked }}bật{{ else }}tắt{{ end }}
+                                    {{ else if .Value }}{{ .Value }}
+                                    {{ else }}<span class="text-slate-400">không giới hạn</span>{{ end }}
+                                </dd>
+                            {{ end }}
+                        </dl>
+                    </div>
+                {{ end }}
+            </div>
+        </section>
+    {{ end }}
+    {{ end }}
+{{ end }}
+
+{{ define "scripts" }}
+    {{ if not .Error }}
+        <script src="/static/vendor/chart.umd.min.js"></script>
+        <script src="/static/js/progress.js" defer></script>
+    {{ end }}
+{{ end }}

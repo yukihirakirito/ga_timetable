@@ -1,0 +1,66 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không đọc được dữ liệu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <form method="get" action="/runs" class="flex items-center gap-2 text-sm">
+            <label for="semester" class="text-slate-500">Học kỳ</label>
+            <select id="semester" name="semester" onchange="this.form.submit()"
+                    class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
+                <option value="">Tất cả</option>
+                {{ range .Semesters }}
+                    <option value="{{ .ID }}" {{ if eq .ID $.SemesterID }}selected{{ end }}>{{ .Name }}</option>
+                {{ end }}
+            </select>
+            <noscript><button type="submit" class="rounded-md border border-slate-300 px-2 py-1.5">Lọc</button></noscript>
+        </form>
+        <a href="/runs/new" class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            Tạo lần chạy mới
+        </a>
+    </div>
+
+    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <table class="w-full text-sm">
+            <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+                <th class="px-4 py-2 font-medium">Run</th>
+                <th class="px-4 py-2 font-medium">Học kỳ</th>
+                <th class="px-4 py-2 font-medium">Trạng thái</th>
+                <th class="px-4 py-2 font-medium">Fitness</th>
+                <th class="px-4 py-2 font-medium">Vi phạm cứng</th>
+                <th class="px-4 py-2 font-medium">Phạt mềm</th>
+                <th class="px-4 py-2 font-medium">Thời gian chạy</th>
+                <th class="px-4 py-2 font-medium">Tạo lúc</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+            {{ range .Runs }}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2 font-medium">
+                        <a href="/runs/{{ .ID }}" class="text-slate-900 underline decoration-slate-300 hover:decoration-slate-900">#{{ .ID }}</a>
+                    </td>
+                    <td class="px-4 py-2 text-slate-600">{{ .Semester }}</td>
+                    <td class="px-4 py-2">
+                        <span class="rounded px-1.5 py-0.5 text-xs font-medium {{ statusclass .Status }}">{{ .Status }}</span>
+                    </td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Fitness }}</td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Hard }}</td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Soft }}</td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Duration }}</td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ datetime .CreatedAt }}</td>
+                </tr>
+            {{ else }}
+                <tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Chưa có lần chạy nào</td></tr>
+            {{ end }}
+            </tbody>
+        </table>
+    </div>
+
+    <p class="mt-3 text-xs text-slate-500">
+        Tạo run chỉ ghi một job PENDING vào hàng đợi. Worker Python (<code>uv run solver worker</code>) mới là bên chạy GA.
+    </p>
+{{ end }}

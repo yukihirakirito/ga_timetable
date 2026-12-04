@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
 /* Tailwind quét các class thật sự xuất hiện trong template để chỉ sinh đúng phần CSS cần dùng
-   (giống purge/content của Tailwind 3, nhưng khai báo ngay trong CSS từ bản 4). */
+   (giống purge/content của Tailwind 3, nhưng khai báo ngay trong CSS từ bản 4).
+   Phải quét cả file Go: một số class nằm trong code (web.StatusClass, navclass) chứ không nằm
+   trong template, thiếu dòng này thì nhãn trạng thái RUNNING/CANCELLED mất màu. */
 @source "../internal/web/templates/**/*.html";
+@source "../internal/**/*.go";

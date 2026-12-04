@@ -15,13 +15,13 @@
             <div class="text-xs text-slate-500">Khoa Công nghệ thông tin</div>
         </div>
         <nav class="flex-1 space-y-1 p-3 text-sm">
-            <a href="/" class="block rounded-md bg-slate-900 px-3 py-2 font-medium text-white">Tổng quan</a>
+            <a href="/" class="{{ navclass .Nav "home" }}">Tổng quan</a>
             <span class="block cursor-not-allowed rounded-md px-3 py-2 text-slate-400" title="Mốc G4">Danh mục</span>
             <span class="block cursor-not-allowed rounded-md px-3 py-2 text-slate-400" title="Mốc G5">Học kỳ</span>
-            <span class="block cursor-not-allowed rounded-md px-3 py-2 text-slate-400" title="Mốc G3">Chạy xếp lịch</span>
+            <a href="/runs" class="{{ navclass .Nav "runs" }}">Chạy xếp lịch</a>
             <span class="block cursor-not-allowed rounded-md px-3 py-2 text-slate-400" title="Mốc G6">Xem lịch</span>
         </nav>
-        <div class="border-t border-slate-200 px-5 py-3 text-xs text-slate-400">Mốc G1 · khung dự án</div>
+        <div class="border-t border-slate-200 px-5 py-3 text-xs text-slate-400">Mốc G3 · chạy xếp lịch</div>
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
@@ -45,5 +45,6 @@
         </main>
     </div>
 </div>
+{{ block "scripts" . }}{{ end }}
 </body>
 </html>

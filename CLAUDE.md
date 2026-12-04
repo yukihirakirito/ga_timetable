@@ -46,14 +46,14 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 | M8b | Solver hỗ trợ H10: `evaluate` + `violations()`, delta `Workspace.gx_cnt`, DSatur, học bù, bước đi ngẫu nhiên trong min-conflicts (`walk_prob=0.5`). Mọi lịch GA 0 vi phạm cứng kể cả H10; SQL độc lập: 0 SV trùng lịch | ✅ |
 | G1 | Go: khung project (go.mod, main.go, config, pgxpool, sqlc, layout + htmx + Tailwind, middleware, test với `timetable_gotest`) | ✅ |
 | G2 | Go: tạo snapshot 2.0 từ DB + kiểm tra (JSON Schema + kiểm tra ngữ nghĩa như `validate.py`). Xong khi khớp `db/seeds/large.snapshot.json` | ✅ |
-| **G3** | Go: tạo run (params theo `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ⏳ **Tiếp theo** |
-| G4 | Go: CRUD danh mục, gồm sinh viên và học thêm; đổi lỗi DB thành thông báo dễ hiểu | ⏳ |
+| G3 | Go: tạo run (form sinh từ `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ✅ |
+| **G4** | Go: CRUD danh mục, gồm sinh viên và học thêm; đổi lỗi DB thành thông báo dễ hiểu | ⏳ **Tiếp theo** |
 | G5 | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo, cảnh báo thiếu GV/phòng | ⏳ |
 | G6 | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
-Test: **112 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
-**51 passed** cho Go (`cd admin && go test ./...`, 21 hàm test kể cả subtest), trong đó 5 test tích hợp dùng
+Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
+**78 passed** cho Go (`cd admin && go test ./...`, 38 hàm test kể cả subtest), trong đó các test tích hợp dùng
 `timetable_gotest_<package>`, không có DB thì tự skip.
 
 Kết quả đã đo, dữ liệu có 5% sinh viên học lại (phạt mềm, càng nhỏ càng tốt; mọi lịch GA đều 0 vi phạm cứng kể cả H10;
@@ -72,6 +72,7 @@ Việc còn để ngỏ:
 - Công nghệ Go đã chốt (chi tiết [docs/decisions.md](docs/decisions.md) §8): `html/template` + htmx, Tailwind
   (standalone CLI), Chart.js, sqlc + pgx/v5, santhosh-tekuri/jsonschema/v6, SSE đọc `run_progress` mỗi giây.
   **Không** xuất file lịch, **không** có `result.schema.json`. htmx/Chart.js/Tailwind đã tải về ở G1.
+  Trang tiến độ dùng một `EventSource` thuần (JSON → Chart.js), **không** dùng htmx SSE extension (G3).
 - Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không?
 - Đã bỏ hẳn (2026-11-16, chủ repo quyết định), không đề xuất lại: lịch thi, chia kỳ làm 2 nửa (Cách B),
   cho GA chọn độ dài buổi, benchmark ITC-2007.

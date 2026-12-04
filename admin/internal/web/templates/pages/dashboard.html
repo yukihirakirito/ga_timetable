@@ -66,7 +66,7 @@
                     <tr>
                         <td class="px-4 py-2 font-medium text-slate-900">#{{ .ID }}</td>
                         <td class="px-4 py-2">
-                            <span class="rounded px-1.5 py-0.5 text-xs font-medium {{ .StatusClass }}">{{ .Status }}</span>
+                            <span class="rounded px-1.5 py-0.5 text-xs font-medium {{ statusclass .Status }}">{{ .Status }}</span>
                         </td>
                         <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Fitness }}</td>
                         <td class="px-4 py-2 tabular-nums text-slate-600">{{ .HardViolations }}</td>

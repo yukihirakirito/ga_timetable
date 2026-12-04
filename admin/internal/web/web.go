@@ -34,6 +34,33 @@ var funcs = template.FuncMap{
 		}
 		return t.Format("02/01/2006 15:04")
 	},
+	"statusclass": StatusClass,
+	"navclass":    navClass,
+}
+
+// navClass tô đậm mục đang xem trên thanh điều hướng. nav là tên mục của trang hiện tại.
+func navClass(nav, want string) string {
+	if nav == want {
+		return "block rounded-md bg-slate-900 px-3 py-2 font-medium text-white"
+	}
+	return "block rounded-md px-3 py-2 text-slate-700 hover:bg-slate-100"
+}
+
+// StatusClass trả về class Tailwind cho nhãn trạng thái một run. Để ở đây vì cả trang tổng quan
+// lẫn trang chạy xếp lịch đều dùng; template gọi qua hàm statusclass.
+func StatusClass(status string) string {
+	switch status {
+	case "DONE":
+		return "bg-emerald-50 text-emerald-700"
+	case "RUNNING":
+		return "bg-sky-50 text-sky-700"
+	case "PENDING":
+		return "bg-slate-100 text-slate-600"
+	case "CANCELLED":
+		return "bg-amber-50 text-amber-700"
+	default: // FAILED
+		return "bg-rose-50 text-rose-700"
+	}
 }
 
 type Renderer struct {
