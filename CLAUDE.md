@@ -119,6 +119,10 @@ Việc còn để ngỏ:
   Danh mục dùng một khung chung mô tả bằng dữ liệu, bốn màn hình quan hệ viết tay; lỗi DB dịch theo **tên
   ràng buộc** chứ không dò chuỗi thông báo, hướng lỗi khoá ngoại do bên gọi cho biết (G4).
 - Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không?
+- Bộ sinh dữ liệu chỉ gán giảng viên (`lecturer_subjects`) cho các môn có lớp-môn ở học kỳ 1. Học kỳ thứ hai
+  tạo bằng G5 (chép lớp, kỳ +1) gặp 5 môn không ai dạy được (SE401, SE402, AI501, AI502, UX301). Tạm thời
+  gán tay trên DB `timetable` (2026-12-04); sửa `tools/datagen` thì đổi `db/seeds` và mọi số đo, chủ repo
+  chưa quyết.
 - Đã bỏ hẳn (2026-11-16, chủ repo quyết định), không đề xuất lại: lịch thi, chia kỳ làm 2 nửa (Cách B),
   cho GA chọn độ dài buổi, benchmark ITC-2007.
 
