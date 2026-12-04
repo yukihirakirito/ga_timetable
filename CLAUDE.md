@@ -91,11 +91,11 @@ Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -
 | G3 | Go: tạo run (form sinh từ `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ✅ |
 | G4 | Go: CRUD danh mục (khung chung `internal/catalog` cho 8 danh mục phẳng + 4 màn hình quan hệ), `internal/dberr` đổi lỗi DB thành thông báo dễ hiểu, trang kiểm tra dữ liệu | ✅ |
 | **G5** | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo. Phần cảnh báo thiếu GV/phòng **đã làm ở G4** (`/catalog/check`) | ⏳ **Đang làm** (worktree `g5`) |
-| **G6** | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Thứ tự: kiểm tra trùng bằng SQL → lưới một đối tượng (Thứ 2–7) → bảng tổng → so sánh → công bố. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ **Đang làm** (worktree `g6`) |
+| **G6** | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Thứ tự: kiểm tra trùng bằng SQL (✅ `/runs/{id}/conflicts`) → lưới một đối tượng (Thứ 2–7) → bảng tổng → so sánh → công bố. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ **Đang làm** (worktree `g6`) |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
 Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
-**200 passed** cho Go (`cd admin && go test ./...`: 65 hàm test, phần còn lại là subtest), trong đó các test
+**209 passed** cho Go (`cd admin && go test ./...`: 70 hàm test, phần còn lại là subtest), trong đó các test
 tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 68 ca: mỗi
 thông báo lỗi DB phải do PostgreSQL thật sinh ra mới được tính.
 
