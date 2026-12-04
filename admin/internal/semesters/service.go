@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
 
@@ -41,6 +42,13 @@ type Store interface {
 	GetSemesterClassImpact(ctx context.Context, arg store.GetSemesterClassImpactParams) (store.GetSemesterClassImpactRow, error)
 	RemoveSemesterClass(ctx context.Context, arg store.RemoveSemesterClassParams) (int64, error)
 	CopySemesterClasses(ctx context.Context, arg store.CopySemesterClassesParams) (store.CopySemesterClassesRow, error)
+
+	ListSemesterSections(ctx context.Context, semesterID int32) ([]store.ListSemesterSectionsRow, error)
+	ListMissingSections(ctx context.Context, semesterID int32) ([]store.ListMissingSectionsRow, error)
+	ListStraySections(ctx context.Context, semesterID int32) ([]store.ListStraySectionsRow, error)
+	GenerateSections(ctx context.Context, semesterID int32) (int64, error)
+	DeleteStraySection(ctx context.Context, arg store.DeleteStraySectionParams) (int64, error)
+	SectionInSemester(ctx context.Context, arg store.SectionInSemesterParams) (bool, error)
 }
 
 type Service struct {
@@ -181,6 +189,10 @@ func DefaultForm() Form {
 	return Form{StudyWeeks: "15", ExamWeeks: "3"}
 }
 
+// invalidText answers text that is not UTF-8, which PostgreSQL would reject with a system error.
+// Browsers always send UTF-8; other clients may not.
+const invalidText = "Tên chứa ký tự không hợp lệ (không phải UTF-8)"
+
 // dateLayout is what <input type="date"> sends and expects.
 const dateLayout = "2006-01-02"
 
@@ -196,8 +208,11 @@ func (f Form) parse() (store.CreateSemesterParams, error) {
 	var p store.CreateSemesterParams
 
 	p.Name = strings.TrimSpace(f.Name)
-	if p.Name == "" {
+	switch {
+	case p.Name == "":
 		bad.add("name", "Chưa nhập tên học kỳ")
+	case !utf8.ValidString(p.Name):
+		bad.add("name", invalidText)
 	}
 	start, err := time.Parse(dateLayout, strings.TrimSpace(f.StartDate))
 	if err != nil {

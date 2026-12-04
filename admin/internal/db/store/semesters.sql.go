@@ -67,7 +67,8 @@ WITH src AS (
     RETURNING class_id
 )
 SELECT (SELECT count(*) FROM ins)                                                AS added,
-       (SELECT count(*) FROM src WHERE max_term IS NULL OR term_no > max_term)  AS finished,
+       (SELECT count(*) FROM src WHERE term_no > max_term)                      AS finished,
+       (SELECT count(*) FROM src WHERE max_term IS NULL)                        AS no_curriculum,
        ((SELECT count(*) FROM src WHERE term_no <= max_term)
             - (SELECT count(*) FROM ins))::bigint                               AS existing
 `
@@ -78,18 +79,25 @@ type CopySemesterClassesParams struct {
 }
 
 type CopySemesterClassesRow struct {
-	Added    int64
-	Finished int64
-	Existing int64
+	Added        int64
+	Finished     int64
+	NoCurriculum int64
+	Existing     int64
 }
 
 // Copies the classes of another semester one term further on: the usual way to start the next
-// semester. Classes past the last term of their curriculum have finished and are left out.
+// semester. Classes past the last term of their curriculum have finished and are left out, and so
+// are classes whose major has no curriculum at all (counted apart: they have not finished anything).
 // Classes already in the target keep their term, so running it again changes nothing.
 func (q *Queries) CopySemesterClasses(ctx context.Context, arg CopySemesterClassesParams) (CopySemesterClassesRow, error) {
 	row := q.db.QueryRow(ctx, copySemesterClasses, arg.SourceID, arg.TargetID)
 	var i CopySemesterClassesRow
-	err := row.Scan(&i.Added, &i.Finished, &i.Existing)
+	err := row.Scan(
+		&i.Added,
+		&i.Finished,
+		&i.NoCurriculum,
+		&i.Existing,
+	)
 	return i, err
 }
 
@@ -129,6 +137,54 @@ WHERE id = $1
 // A published schedule must not disappear with its semester; unpublishing comes first.
 func (q *Queries) DeleteSemester(ctx context.Context, id int32) (int64, error) {
 	result, err := q.db.Exec(ctx, deleteSemester, id)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const deleteStraySection = `-- name: DeleteStraySection :execrows
+DELETE FROM course_sections cs
+USING semester_classes sc, student_classes c
+WHERE cs.id = $1
+  AND cs.semester_id = $2
+  AND sc.semester_id = cs.semester_id AND sc.class_id = cs.class_id
+  AND c.id = cs.class_id
+  AND NOT EXISTS (SELECT 1 FROM curriculum_items ci
+                  WHERE ci.major_id = c.major_id
+                    AND ci.term_no = sc.term_no
+                    AND ci.subject_id = cs.subject_id)
+`
+
+type DeleteStraySectionParams struct {
+	ID         int32
+	SemesterID int32
+}
+
+// Only a stray section can be deleted here: one the curriculum still asks for would come back with
+// the next generation, and students are meant to take every section of their class.
+func (q *Queries) DeleteStraySection(ctx context.Context, arg DeleteStraySectionParams) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteStraySection, arg.ID, arg.SemesterID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const generateSections = `-- name: GenerateSections :execrows
+INSERT INTO course_sections (semester_id, class_id, subject_id)
+SELECT sc.semester_id, sc.class_id, ci.subject_id
+FROM semester_classes sc
+         JOIN student_classes c ON c.id = sc.class_id
+         JOIN curriculum_items ci ON ci.major_id = c.major_id AND ci.term_no = sc.term_no
+WHERE sc.semester_id = $1
+ON CONFLICT (semester_id, class_id, subject_id) DO NOTHING
+`
+
+// Adds only what is missing and never deletes: the same join as ListMissingSections, so pressing
+// it twice adds nothing the second time.
+func (q *Queries) GenerateSections(ctx context.Context, semesterID int32) (int64, error) {
+	result, err := q.db.Exec(ctx, generateSections, semesterID)
 	if err != nil {
 		return 0, err
 	}
@@ -334,6 +390,56 @@ func (q *Queries) ListClassesNotInSemester(ctx context.Context, semesterID int32
 	return items, nil
 }
 
+const listMissingSections = `-- name: ListMissingSections :many
+SELECT c.code AS class_code, sc.term_no, s.code AS subject_code, s.name AS subject_name, s.credits
+FROM semester_classes sc
+         JOIN student_classes c ON c.id = sc.class_id
+         JOIN curriculum_items ci ON ci.major_id = c.major_id AND ci.term_no = sc.term_no
+         JOIN subjects s ON s.id = ci.subject_id
+WHERE sc.semester_id = $1
+  AND NOT EXISTS (SELECT 1 FROM course_sections cs
+                  WHERE cs.semester_id = sc.semester_id
+                    AND cs.class_id = sc.class_id
+                    AND cs.subject_id = ci.subject_id)
+ORDER BY c.code, s.code
+`
+
+type ListMissingSectionsRow struct {
+	ClassCode   string
+	TermNo      int16
+	SubjectCode string
+	SubjectName string
+	Credits     int16
+}
+
+// Sections the curriculum asks for that the semester does not have yet: one per class and per
+// subject of the class's major at the class's term.
+func (q *Queries) ListMissingSections(ctx context.Context, semesterID int32) ([]ListMissingSectionsRow, error) {
+	rows, err := q.db.Query(ctx, listMissingSections, semesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListMissingSectionsRow{}
+	for rows.Next() {
+		var i ListMissingSectionsRow
+		if err := rows.Scan(
+			&i.ClassCode,
+			&i.TermNo,
+			&i.SubjectCode,
+			&i.SubjectName,
+			&i.Credits,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSemesterClasses = `-- name: ListSemesterClasses :many
 SELECT c.id, c.code, m.code AS major_code, sc.term_no,
        (SELECT count(*) FROM students st WHERE st.class_id = c.id) AS students,
@@ -377,6 +483,64 @@ func (q *Queries) ListSemesterClasses(ctx context.Context, semesterID int32) ([]
 			&i.Students,
 			&i.Sections,
 			&i.MaxTerm,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSemesterSections = `-- name: ListSemesterSections :many
+SELECT cs.id, c.code AS class_code, sc.term_no, s.code AS subject_code, s.name AS subject_name, s.credits,
+       ((SELECT count(*) FROM students st WHERE st.class_id = cs.class_id)
+           + (SELECT count(*) FROM extra_enrollments e WHERE e.section_id = cs.id))::int AS size,
+       EXISTS (SELECT 1 FROM curriculum_items ci
+               WHERE ci.major_id = c.major_id
+                 AND ci.term_no = sc.term_no
+                 AND ci.subject_id = cs.subject_id) AS in_curriculum
+FROM course_sections cs
+         JOIN semester_classes sc ON sc.semester_id = cs.semester_id AND sc.class_id = cs.class_id
+         JOIN student_classes c ON c.id = cs.class_id
+         JOIN subjects s ON s.id = cs.subject_id
+WHERE cs.semester_id = $1
+ORDER BY c.code, s.code
+`
+
+type ListSemesterSectionsRow struct {
+	ID           int32
+	ClassCode    string
+	TermNo       int16
+	SubjectCode  string
+	SubjectName  string
+	Credits      int16
+	Size         int32
+	InCurriculum bool
+}
+
+// size counts the students of the class plus the students of other classes taking the section as
+// an extra, as the snapshot does.
+func (q *Queries) ListSemesterSections(ctx context.Context, semesterID int32) ([]ListSemesterSectionsRow, error) {
+	rows, err := q.db.Query(ctx, listSemesterSections, semesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListSemesterSectionsRow{}
+	for rows.Next() {
+		var i ListSemesterSectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClassCode,
+			&i.TermNo,
+			&i.SubjectCode,
+			&i.SubjectName,
+			&i.Credits,
+			&i.Size,
+			&i.InCurriculum,
 		); err != nil {
 			return nil, err
 		}
@@ -443,6 +607,66 @@ func (q *Queries) ListSemesterSummaries(ctx context.Context) ([]ListSemesterSumm
 	return items, nil
 }
 
+const listStraySections = `-- name: ListStraySections :many
+SELECT cs.id, c.code AS class_code, sc.term_no, s.code AS subject_code, s.name AS subject_name,
+       (SELECT count(*) FROM extra_enrollments e WHERE e.section_id = cs.id) AS extras,
+       (SELECT count(DISTINCT x.run_id)
+          FROM (SELECT run_id FROM section_assignments WHERE section_id = cs.id
+                UNION ALL SELECT run_id FROM template_sessions WHERE section_id = cs.id
+                UNION ALL SELECT run_id FROM calendar_sessions WHERE section_id = cs.id) x) AS runs
+FROM course_sections cs
+         JOIN semester_classes sc ON sc.semester_id = cs.semester_id AND sc.class_id = cs.class_id
+         JOIN student_classes c ON c.id = cs.class_id
+         JOIN subjects s ON s.id = cs.subject_id
+WHERE cs.semester_id = $1
+  AND NOT EXISTS (SELECT 1 FROM curriculum_items ci
+                  WHERE ci.major_id = c.major_id
+                    AND ci.term_no = sc.term_no
+                    AND ci.subject_id = cs.subject_id)
+ORDER BY c.code, s.code
+`
+
+type ListStraySectionsRow struct {
+	ID          int32
+	ClassCode   string
+	TermNo      int16
+	SubjectCode string
+	SubjectName string
+	Extras      int64
+	Runs        int64
+}
+
+// Sections the curriculum no longer asks for, typically after a class changed term, with what
+// deleting each one would cost. runs counts the runs holding it in one of the three result tables
+// (each refuses the delete with ON DELETE RESTRICT).
+func (q *Queries) ListStraySections(ctx context.Context, semesterID int32) ([]ListStraySectionsRow, error) {
+	rows, err := q.db.Query(ctx, listStraySections, semesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListStraySectionsRow{}
+	for rows.Next() {
+		var i ListStraySectionsRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.ClassCode,
+			&i.TermNo,
+			&i.SubjectCode,
+			&i.SubjectName,
+			&i.Extras,
+			&i.Runs,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const removeHoliday = `-- name: RemoveHoliday :execrows
 DELETE FROM semester_holidays
 WHERE semester_id = $1
@@ -479,6 +703,22 @@ func (q *Queries) RemoveSemesterClass(ctx context.Context, arg RemoveSemesterCla
 		return 0, err
 	}
 	return result.RowsAffected(), nil
+}
+
+const sectionInSemester = `-- name: SectionInSemester :one
+SELECT EXISTS (SELECT 1 FROM course_sections WHERE id = $1 AND semester_id = $2)
+`
+
+type SectionInSemesterParams struct {
+	ID         int32
+	SemesterID int32
+}
+
+func (q *Queries) SectionInSemester(ctx context.Context, arg SectionInSemesterParams) (bool, error) {
+	row := q.db.QueryRow(ctx, sectionInSemester, arg.ID, arg.SemesterID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
 }
 
 const setSemesterClassTerm = `-- name: SetSemesterClassTerm :execrows

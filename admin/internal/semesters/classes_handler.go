@@ -47,8 +47,12 @@ func copyNotice(q url.Values) string {
 		return ""
 	}
 	n := func(k string) int { v, _ := strconv.Atoi(q.Get(k)); return v }
-	return fmt.Sprintf("Đã thêm %d lớp, mỗi lớp lên một kỳ đào tạo. Bỏ qua %d lớp đã học hết chương trình đào tạo và %d lớp đã có sẵn trong học kỳ.",
+	msg := fmt.Sprintf("Đã thêm %d lớp, mỗi lớp lên một kỳ đào tạo. Bỏ qua %d lớp đã học hết chương trình đào tạo và %d lớp đã có sẵn trong học kỳ.",
 		n("added"), n("finished"), n("existing"))
+	if k := n("no_curriculum"); k > 0 {
+		msg += fmt.Sprintf(" Còn %d lớp thuộc ngành chưa có chương trình đào tạo nên chưa thêm được: thêm chương trình đào tạo cho ngành rồi chép lại.", k)
+	}
+	return msg
 }
 
 // renderClasses loads the lists and renders the classes page; vm carries the semester and the
@@ -165,11 +169,12 @@ func (h *Handler) copyClasses(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	h.log.Info("classes copied", "semester_id", sem.ID, "source_id", source,
-		"added", res.Added, "finished", res.Finished, "existing", res.Existing)
+		"added", res.Added, "finished", res.Finished, "no_curriculum", res.NoCurriculum, "existing", res.Existing)
 	q := url.Values{
-		"added":    {strconv.FormatInt(res.Added, 10)},
-		"finished": {strconv.FormatInt(res.Finished, 10)},
-		"existing": {strconv.FormatInt(res.Existing, 10)},
+		"added":         {strconv.FormatInt(res.Added, 10)},
+		"finished":      {strconv.FormatInt(res.Finished, 10)},
+		"no_curriculum": {strconv.FormatInt(res.NoCurriculum, 10)},
+		"existing":      {strconv.FormatInt(res.Existing, 10)},
 	}
 	http.Redirect(w, r, classesPath(sem.ID)+"?"+q.Encode(), http.StatusSeeOther)
 }

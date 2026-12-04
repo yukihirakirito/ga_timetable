@@ -188,9 +188,10 @@ func ScheduledMessage(imp Impact) string {
 
 // CopyResult counts what copying the classes of another semester did.
 type CopyResult struct {
-	Added    int64 // inserted one term further on
-	Finished int64 // past the last term of their curriculum, left out
-	Existing int64 // already in the target, left as they were
+	Added        int64 // inserted one term further on
+	Finished     int64 // past the last term of their curriculum, left out
+	NoCurriculum int64 // their major has no curriculum yet, left out
+	Existing     int64 // already in the target, left as they were
 }
 
 // CopyClasses adds the classes of semester source to target, each one term further on.
@@ -206,7 +207,7 @@ func (s *Service) CopyClasses(ctx context.Context, targetID int32, source string
 	if err != nil {
 		return CopyResult{}, userError(err, false, "source_id")
 	}
-	return CopyResult{Added: r.Added, Finished: r.Finished, Existing: r.Existing}, nil
+	return CopyResult{Added: r.Added, Finished: r.Finished, NoCurriculum: r.NoCurriculum, Existing: r.Existing}, nil
 }
 
 // SourceOption is a semester the classes can be copied from.

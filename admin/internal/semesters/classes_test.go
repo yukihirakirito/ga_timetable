@@ -33,7 +33,7 @@ func TestCopyClassesOneTermOn(t *testing.T) {
 	if w.Code != http.StatusSeeOther {
 		t.Fatalf("copy: status = %d, want 303. Body: %s", w.Code, w.Body.String())
 	}
-	if got, want := w.Header().Get("Location"), path+"/classes?added=9&existing=0&finished=2"; got != want {
+	if got, want := w.Header().Get("Location"), path+"/classes?added=9&existing=0&finished=2&no_curriculum=0"; got != want {
 		t.Errorf("redirect = %s, want %s", got, want)
 	}
 	for code, want := range map[string]int{"SE-K1-01": 2, "SE-K5-01": 6, "WEB-K4-01": 5, "SE-K6-01": 0, "WEB-K6-01": 0} {
@@ -49,7 +49,7 @@ func TestCopyClassesOneTermOn(t *testing.T) {
 		t.Fatalf("set term: status = %d. Body: %s", w.Code, w.Body.String())
 	}
 	w = e.post(t, path+"/classes/copy", url.Values{"source_id": {"1"}})
-	if got, want := w.Header().Get("Location"), path+"/classes?added=0&existing=9&finished=2"; got != want {
+	if got, want := w.Header().Get("Location"), path+"/classes?added=0&existing=9&finished=2&no_curriculum=0"; got != want {
 		t.Errorf("second copy: redirect = %s, want %s", got, want)
 	}
 	if got := e.termOf(t, id, "SE-K1-01"); got != 4 {
@@ -170,3 +170,35 @@ func TestRemoveScheduledClassIsRefused(t *testing.T) {
 }
 
 func itoa(n int32) string { return strconv.Itoa(int(n)) }
+
+// A class whose major has no curriculum is counted apart from those that finished it: it has not
+// finished anything, its major is missing data.
+func TestCopyClassesCountsMajorWithoutCurriculum(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	e.create(t, "ZZ Source")
+	source := e.semesterID(t, "ZZ Source")
+	target := e.create(t, "ZZ Target")
+
+	// The page refuses such a class, so it goes into the source semester by SQL.
+	_, err := e.pool.Exec(ctx, `
+		WITH m AS (INSERT INTO majors (code, name) VALUES ('ZZ-MAJ2', 'x') RETURNING id),
+		     c AS (INSERT INTO student_classes (code, major_id) SELECT 'ZZ-NOCUR', id FROM m RETURNING id)
+		INSERT INTO semester_classes (semester_id, class_id, term_no)
+		SELECT $1::int, id, 1 FROM c UNION ALL SELECT $1::int, 1, 1`, source)
+	if err != nil {
+		t.Fatalf("setup: %v", err)
+	}
+	t.Cleanup(func() {
+		_, _ = e.pool.Exec(ctx, `DELETE FROM semester_classes WHERE class_id IN (SELECT id FROM student_classes WHERE code = 'ZZ-NOCUR')`)
+		_, _ = e.pool.Exec(ctx, `DELETE FROM student_classes WHERE code = 'ZZ-NOCUR'`)
+		_, _ = e.pool.Exec(ctx, `DELETE FROM majors WHERE code = 'ZZ-MAJ2'`)
+	})
+
+	w := e.post(t, target+"/classes/copy", url.Values{"source_id": {itoa(source)}})
+	if got, want := w.Header().Get("Location"), target+"/classes?added=1&existing=0&finished=0&no_curriculum=1"; got != want {
+		t.Fatalf("redirect = %s, want %s. Body: %s", got, want, w.Body.String())
+	}
+	wantBody(t, e.get(t, w.Header().Get("Location")), http.StatusOK,
+		"Bỏ qua 0 lớp đã học hết chương trình đào tạo", "1 lớp thuộc ngành chưa có chương trình đào tạo")
+}

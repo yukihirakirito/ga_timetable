@@ -167,6 +167,7 @@ func TestHolidayRules(t *testing.T) {
 	wantBody(t, add("2027-01-22", "Trước học kỳ"), http.StatusUnprocessableEntity, "Ngày lễ phải nằm trong học kỳ")
 	wantBody(t, add("2027-06-01", "Sau học kỳ"), http.StatusUnprocessableEntity, "Ngày lễ phải nằm trong học kỳ")
 	wantBody(t, add("2027-02-05", " "), http.StatusUnprocessableEntity, "Chưa nhập tên ngày lễ")
+	wantBody(t, add("2027-02-05", "T\xeat"), http.StatusUnprocessableEntity, "không phải UTF-8") // Latin-1 "Têt"
 
 	if w := add("2027-02-05", "Tết"); w.Code != http.StatusSeeOther {
 		t.Fatalf("add holiday: status = %d, want 303. Body: %s", w.Code, w.Body.String())
