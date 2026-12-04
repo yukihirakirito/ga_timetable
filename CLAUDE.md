@@ -46,8 +46,12 @@ dùng chung lịch sử `.git`, chung PostgreSQL và DB `timetable`.
 | `D:\project\ga_timetable-g6` | `g6` | `:8086` | `g6` | G6 |
 
 Luật cho phiên trong worktree:
-- **Chỉ commit vào nhánh của mình**, khi chủ repo bảo. Không merge, không rebase `main`, không push.
-  Phiên điều phối rà soát rồi merge vào `main` và giải mọi xung đột ở đó.
+- **Chỉ commit vào nhánh của mình**, khi chủ repo bảo. **Không ghi vào `main`** (không merge vào `main`,
+  không push). Chỉ phiên điều phối merge vào `main`, chủ repo đã giao toàn quyền việc này (2026-12-04);
+  nó rà soát, merge, giải xung đột và chạy lại test ở đó.
+- **Kéo `main` về nhánh mình** (`git merge main`) thì được, khi chủ repo hoặc phiên điều phối bảo, thường
+  là ngay sau khi nhánh kia vừa được merge. Không cần `git fetch`: các worktree dùng chung `.git`.
+  Không dùng `git rebase`.
 - **Không chạy migration trên DB `timetable`.** Docker Compose coi worktree là một project khác, nên
   `docker compose run --rm migrate up` hay `up -d db` ở worktree báo trùng cổng 5432: đó là chốt an toàn,
   đừng "sửa" nó. Cần migration mới thì báo phiên điều phối để giữ số thứ tự; migration của nhánh chỉ chạy
