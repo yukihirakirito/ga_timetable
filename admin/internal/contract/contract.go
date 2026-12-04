@@ -1,9 +1,9 @@
-// Package contract là phần dùng chung cho hai hợp đồng JSON ở contracts/: biên dịch JSON Schema
-// và đổi lỗi của thư viện thành danh sách thông báo có vị trí.
+// Package contract compiles the JSON Schemas in contracts/ and turns validation errors into
+// sorted, located messages.
 //
-// Cả hai hợp đồng (input_snapshot và run_params) được đọc từ contracts/ lúc chạy chứ không nhúng
-// bằng go:embed: file nằm ngoài module admin/, và giữ một bản duy nhất dùng chung với Python
-// quan trọng hơn là binary tự chứa.
+// The schemas are read from contracts/ at run time rather than embedded with go:embed: the files
+// live outside the admin module, and sharing a single copy with the Python solver matters more
+// than a self-contained binary.
 package contract
 
 import (
@@ -17,34 +17,33 @@ import (
 	"golang.org/x/text/message"
 )
 
-// Compile nạp schema ở path và biên dịch dưới đúng $id của nó (id phải khớp $id trong file,
-// nếu không các tham chiếu $ref bên trong sẽ không giải được).
+// Compile loads the schema at path and compiles it under id, which must equal the file's $id;
+// otherwise the $refs inside it do not resolve.
 func Compile(path, id string) (*jsonschema.Schema, error) {
 	f, err := os.Open(path)
 	if err != nil {
-		return nil, fmt.Errorf("mở JSON Schema: %w", err)
+		return nil, err
 	}
 	defer func() { _ = f.Close() }()
 
 	doc, err := jsonschema.UnmarshalJSON(f)
 	if err != nil {
-		return nil, fmt.Errorf("đọc JSON Schema %s: %w", path, err)
+		return nil, fmt.Errorf("parse %s: %w", path, err)
 	}
 	c := jsonschema.NewCompiler()
-	c.AssertFormat() // bật kiểm tra format date / date-time như FormatChecker bên Python
+	c.AssertFormat() // check date and date-time formats, like FormatChecker on the Python side
 	if err := c.AddResource(id, doc); err != nil {
-		return nil, fmt.Errorf("nạp JSON Schema: %w", err)
+		return nil, fmt.Errorf("add schema %s: %w", id, err)
 	}
 	schema, err := c.Compile(id)
 	if err != nil {
-		return nil, fmt.Errorf("biên dịch JSON Schema: %w", err)
+		return nil, fmt.Errorf("compile schema %s: %w", id, err)
 	}
 	return schema, nil
 }
 
-// Errors đổi lỗi do Validate trả về thành danh sách thông báo đã sắp xếp, dạng
-// "<prefix>: /sections/3/size: ...", cùng kiểu với contracts/validate.py.
-// err == nil thì trả về nil.
+// Errors flattens an error returned by Validate into sorted messages of the form
+// "<prefix>: /sections/3/size: ...", matching contracts/validate.py. A nil err yields nil.
 func Errors(prefix string, err error) []string {
 	if err == nil {
 		return nil
@@ -58,8 +57,8 @@ func Errors(prefix string, err error) []string {
 	return out
 }
 
-// leaves lấy các lỗi lá (lỗi cụ thể nhất) kèm vị trí trong dữ liệu; lỗi cha chỉ nói chung chung
-// kiểu "không khớp schema" nên bỏ.
+// leaves keeps only the most specific errors. Their parents just say "does not match schema",
+// which tells the reader nothing.
 func leaves(prefix string, e *jsonschema.ValidationError, out []string) []string {
 	if len(e.Causes) == 0 {
 		p := message.NewPrinter(language.English)

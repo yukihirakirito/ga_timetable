@@ -1,16 +1,11 @@
-// Package catalog là CRUD danh mục (mốc G4): khoa, ngành, môn học, phòng, giảng viên, lớp,
-// sinh viên, bảng quy đổi tín chỉ, cộng bốn màn hình quan hệ (môn giảng viên dạy được, khung giờ
-// bận/ưu tiên, chương trình đào tạo, học thêm) và một trang kiểm tra dữ liệu.
+// Package catalog edits the reference data: departments, majors, subjects, rooms, lecturers,
+// classes, students and credit rules. It also has four relation screens (subjects a lecturer can
+// teach, lecturer time slots, curriculum, extra enrollments) and a data check page.
 //
-// Vì sao một package chung thay vì tám package như internal/dashboard và internal/runs: tám danh
-// mục này có cùng một hình dáng (danh sách → form → xoá), chỉ khác tên cột và kiểu ô nhập. Viết
-// riêng từng cái là tám bản sao của cùng một handler. Ở đây mỗi danh mục được **mô tả bằng dữ
-// liệu** (Resource: danh sách cột, danh sách ô nhập, và năm hàm nhỏ bọc code sqlc), phần
-// handler/danh sách/form/xác nhận xoá viết một lần cho tất cả. Gần với cách Nova hay Filament
-// (Laravel) mô tả resource, nhưng tự viết và chỉ có đúng những gì bài toán cần.
-//
-// Giới hạn của khung: bảng nào không vừa thì cho nó trang riêng chứ không uốn khung. Bốn màn hình
-// quan hệ ở relations.go là ví dụ — chúng không phải CRUD một bảng phẳng.
+// The flat tables all have the same shape (list, form, delete) and differ only in columns and
+// field types, so each one is described as data, a Resource, and a single handler serves them
+// all. Tables that do not fit get their own pages instead of bending the Resource type; the
+// relation screens in relations.go are those.
 package catalog
 
 import (
@@ -20,9 +15,7 @@ import (
 	"strings"
 )
 
-// --- mô tả một danh mục --------------------------------------------------------
-
-// Kind là kiểu ô nhập trên form.
+// Kind is the input type of a form field.
 type Kind string
 
 const (
@@ -31,56 +24,55 @@ const (
 	KindSelect Kind = "select"
 )
 
-// Field là một ô nhập. Name trùng tên cột trong DB, nhờ vậy lỗi ràng buộc do internal/dberr dịch
-// ra (có kèm tên cột) gắn được đúng vào ô.
+// Field is a form field. Name equals the database column, so constraint errors translated by
+// internal/dberr land on the right field.
 type Field struct {
 	Name     string
 	Label    string
 	Kind     Kind
 	Required bool
-	Min      string // chỉ dùng cho KindInt
+	Min      string // KindInt only
 	Max      string
 	Hint     string
-	Options  string // tên bộ danh sách chọn, chỉ dùng cho KindSelect (xem options.go)
-	// FixedOnCreate: nhập được lúc tạo, không sửa được về sau. Dùng cho khoá chính nghiệp vụ
-	// (credit_rules.credits) - sửa nó là xoá dòng cũ thêm dòng mới, không phải UPDATE.
+	Options  string // KindSelect only: which option list to load (see optionsFor)
+	// FixedOnCreate fields can be set on create but not edited, as for credit_rules.credits:
+	// changing a natural key means a new row, not an UPDATE.
 	FixedOnCreate bool
 }
 
-// Column là một cột trên bảng danh sách.
+// Column is a column of the list table.
 type Column struct {
 	Title string
-	Num   bool // số: canh phải, dùng chữ số đều bề ngang
+	Num   bool // right-aligned, tabular digits
 }
 
-// Cell là một ô trên bảng danh sách, đã kèm sẵn class để template không phải tính.
+// Cell is a list table cell with its CSS classes already chosen.
 type Cell struct {
 	Text  string
 	Class string
 }
 
-// Row là một dòng; ID là thứ đi vào URL (/catalog/<slug>/<id>/edit).
+// Row is a list table row. ID goes into the URL: /catalog/<slug>/<id>/edit.
 type Row struct {
 	ID    string
 	Cells []Cell
 }
 
-// Related là liên kết tới một màn hình quan hệ của dòng đang sửa. {id} trong Path được thay bằng
-// id thật.
+// Related links the edit page to a relation screen. {id} in Path is replaced by the row ID.
 type Related struct {
 	Label string
 	Path  string
 	Note  string
 }
 
-// ListQuery là tham số của trang danh sách. Chỉ danh mục có Paged = true dùng tới Search/Page.
+// ListQuery holds the list page parameters. Search and Page apply only to Paged resources.
 type ListQuery struct {
 	Search  string
-	Page    int // đếm từ 1
+	Page    int // 1-based
 	PerPage int
 }
 
-// Page là một trang kết quả.
+// Page is one page of list results.
 type Page struct {
 	Rows    []Row
 	Total   int
@@ -119,27 +111,26 @@ func (p Page) HasNext() bool { return p.Page < p.Pages() }
 func (p Page) PrevPage() int { return p.Page - 1 }
 func (p Page) NextPage() int { return p.Page + 1 }
 
-// Resource là một danh mục.
+// Resource describes one catalog table.
 type Resource struct {
-	Slug    string // đoạn đường dẫn: /catalog/<slug>
-	Title   string // số ít, dùng trong câu "Thêm <title>"
-	Plural  string // tiêu đề trang danh sách
-	Note    string // một câu giải thích dưới tiêu đề
+	Slug    string // URL segment: /catalog/<slug>
+	Title   string // singular, as in "Thêm <title>"
+	Plural  string // list page heading
+	Note    string // one sentence under the heading
 	Columns []Column
 	Fields  []Field
 	Related []Related
 
-	// ReadOnly: chỉ xem, không thêm/sửa/xoá (loại phòng - mã mang ngữ nghĩa, code dựa vào).
+	// ReadOnly resources cannot be edited. Room types are: code depends on their codes.
 	ReadOnly bool
-	// Paged: có ô tìm kiếm và phân trang (chỉ sinh viên - bộ large có 2 477 dòng).
+	// Paged resources get search and pagination. Only students need it (2 477 rows in large).
 	Paged bool
-	// DeleteNote: cảnh báo trên nút xoá khi khoá ngoại là ON DELETE CASCADE, tức là xoá dòng này
-	// kéo theo dữ liệu khác mà DB **không** báo lỗi. Trường hợp bị DB chặn thì không cần ghi ở
-	// đây: internal/dberr đã dịch thành câu dễ hiểu.
+	// DeleteNote warns that deleting a row cascades to other tables without any error. Deletes
+	// the database blocks need no note, since internal/dberr explains them.
 	DeleteNote string
 
-	// Năm hàm nối với code sqlc. Đặt ở đây (chứ không phải một interface) vì mỗi danh mục có kiểu
-	// tham số riêng do sqlc sinh ra; hàm nào cũng chỉ vài dòng, xem resources.go.
+	// These wrap the sqlc queries. They are funcs rather than an interface because every table
+	// has its own sqlc parameter types; see resources.go.
 	List   func(ctx context.Context, q ListQuery) (Page, error)
 	Get    func(ctx context.Context, id string) (Values, error)
 	Create func(ctx context.Context, v Values) (string, error)
@@ -147,7 +138,7 @@ type Resource struct {
 	Remove func(ctx context.Context, id string) error
 }
 
-// FieldByName tìm mô tả một ô nhập.
+// FieldByName returns the field with the given name.
 func (r *Resource) FieldByName(name string) (Field, bool) {
 	for _, f := range r.Fields {
 		if f.Name == name {
@@ -157,15 +148,13 @@ func (r *Resource) FieldByName(name string) (Field, bool) {
 	return Field{}, false
 }
 
-// --- giá trị của form ----------------------------------------------------------
-
-// Values là dữ liệu một bản ghi ở dạng chuỗi, đúng thứ form gửi lên và form điền lại.
-// Chuyển sang kiểu thật là việc của từng danh mục trong resources.go, qua Parser.
+// Values is a record as strings, the way forms send and display it. Each resource converts them to
+// real types with a Parser.
 type Values map[string]string
 
 func (v Values) Get(name string) string { return strings.TrimSpace(v[name]) }
 
-// Set tiện cho Get của từng danh mục: nhận giá trị kiểu bất kỳ rồi đổi sang chuỗi.
+// Set stores value as a string; nil becomes "".
 func (v Values) Set(name string, value any) {
 	switch t := value.(type) {
 	case string:
@@ -177,11 +166,8 @@ func (v Values) Set(name string, value any) {
 	}
 }
 
-// InvalidInput là lỗi do người dùng nhập sai, khác lỗi hệ thống: handler bắt bằng errors.As rồi
-// trả 422 kèm form còn nguyên thứ vừa nhập thay vì 500.
-//
-// internal/runs có kiểu cùng tên riêng của nó: lỗi bên đó sinh từ JSON Schema của hợp đồng params,
-// không liên quan tới ô nhập của danh mục.
+// InvalidInput reports input the user can fix. The handler detects it with errors.As and answers
+// 422 with the form and the user's input, instead of 500.
 type InvalidInput struct {
 	Errors      []string
 	FieldErrors map[string]string
@@ -189,13 +175,13 @@ type InvalidInput struct {
 
 func (e *InvalidInput) Error() string {
 	if len(e.Errors) > 0 {
-		return "dữ liệu không hợp lệ: " + strings.Join(e.Errors, "; ")
+		return "invalid input: " + strings.Join(e.Errors, "; ")
 	}
 	parts := make([]string, 0, len(e.FieldErrors))
 	for name, msg := range e.FieldErrors {
 		parts = append(parts, name+": "+msg)
 	}
-	return "dữ liệu không hợp lệ: " + strings.Join(parts, "; ")
+	return "invalid input: " + strings.Join(parts, "; ")
 }
 
 func (e *InvalidInput) add(field, msg string) {
@@ -211,8 +197,8 @@ func (e *InvalidInput) add(field, msg string) {
 	}
 }
 
-// Parser đọc Values thành kiểu thật và gom lỗi theo từng ô, để người dùng thấy hết lỗi một lượt
-// thay vì sửa xong ô này mới hiện lỗi ô kia.
+// Parser converts Values to real types and collects every field error, so the user sees all
+// problems at once rather than one per submit.
 type Parser struct {
 	res *Resource
 	v   Values
@@ -221,7 +207,7 @@ type Parser struct {
 
 func NewParser(res *Resource, v Values) *Parser { return &Parser{res: res, v: v} }
 
-// Text đọc một ô chữ; rỗng mà Required thì báo lỗi.
+// Text returns a text field, recording an error if a required one is empty.
 func (p *Parser) Text(name string) string {
 	s := p.v.Get(name)
 	if s == "" && p.required(name) {
@@ -230,7 +216,7 @@ func (p *Parser) Text(name string) string {
 	return s
 }
 
-// Int đọc một ô số. Bỏ trống mà không Required thì trả 0.
+// Int returns a number field. An empty optional field is 0.
 func (p *Parser) Int(name string) int {
 	s := p.v.Get(name)
 	if s == "" {
@@ -250,7 +236,7 @@ func (p *Parser) Int(name string) int {
 func (p *Parser) Int32(name string) int32 { return int32(p.Int(name)) }
 func (p *Parser) Int16(name string) int16 { return int16(p.Int(name)) }
 
-// Err trả về lỗi gom được, hoặc nil.
+// Err returns the collected errors as an *InvalidInput, or nil.
 func (p *Parser) Err() error {
 	if len(p.bad.Errors) == 0 && len(p.bad.FieldErrors) == 0 {
 		return nil
@@ -276,23 +262,21 @@ func (p *Parser) label(name string) string {
 	return name
 }
 
-// --- tiện ích dựng ô bảng ------------------------------------------------------
-
-// Txt là ô chữ thường.
+// Txt is a plain text cell.
 func Txt(s string) Cell { return Cell{Text: s, Class: "text-slate-600"} }
 
-// Key là ô mã/khoá: in đậm hơn để dễ quét mắt theo cột đầu.
+// Key is a code cell, darker so the first column is easy to scan.
 func Key(s string) Cell { return Cell{Text: s, Class: "font-medium text-slate-900"} }
 
-// Num là ô số: canh phải, chữ số đều bề ngang để các dòng thẳng cột.
+// Num is a right-aligned number cell.
 func Num(v any) Cell {
 	return Cell{Text: fmt.Sprint(v), Class: "text-right tabular-nums text-slate-600"}
 }
 
-// Muted là ô mờ, dùng cho giá trị trống hoặc không đáng chú ý.
+// Muted is a faded cell for empty or unimportant values.
 func Muted(s string) Cell { return Cell{Text: s, Class: "text-slate-400"} }
 
-// NumOrDash hiện 0 thành dấu gạch: bảng danh sách đỡ nhiễu.
+// NumOrDash shows 0 as a dash to reduce noise in the list.
 func NumOrDash(n int32) Cell {
 	if n == 0 {
 		return Cell{Text: "—", Class: "text-right text-slate-300"}
@@ -300,17 +284,17 @@ func NumOrDash(n int32) Cell {
 	return Num(n)
 }
 
-// parseID đổi id trên URL thành số. Dùng cho mọi danh mục trừ loại phòng (khoá là chuỗi).
+// parseID parses a numeric URL id. Room types are the exception; their key is a string.
 func parseID(id string) (int32, error) {
 	n, err := strconv.Atoi(id)
 	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("id không hợp lệ: %q", id)
+		return 0, fmt.Errorf("invalid id %q", id)
 	}
 	return int32(n), nil
 }
 
-// affected đổi số dòng bị ảnh hưởng thành lỗi ErrNotFound khi không có dòng nào: UPDATE/DELETE
-// trên một id vừa bị người khác xoá phải ra 404 chứ không phải "thành công".
+// affected turns zero affected rows into ErrNotFound, so an UPDATE or DELETE of a row someone
+// else just deleted gives 404 rather than success.
 func affected(n int64, err error) error {
 	if err != nil {
 		return err

@@ -11,65 +11,64 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db/store"
 )
 
-// ErrNotFound: không có dòng với id đó (hoặc vừa bị người khác xoá).
-var ErrNotFound = errors.New("không tìm thấy dòng dữ liệu")
+// ErrNotFound means no row has that id, possibly because someone just deleted it.
+var ErrNotFound = errors.New("row not found")
 
-// Store gom đúng các truy vấn package này cần; struct Queries do sqlc sinh ra thoả mãn nó.
-// Khai báo tại nơi dùng (không phải cạnh code sqlc) để thấy ngay package này đụng tới những gì.
+// Store lists the queries this package needs.
 type Store interface {
-	// khoa
+	// departments
 	ListDepartments(ctx context.Context) ([]store.Department, error)
 	GetDepartment(ctx context.Context, id int32) (store.Department, error)
 	CreateDepartment(ctx context.Context, arg store.CreateDepartmentParams) (int32, error)
 	UpdateDepartment(ctx context.Context, arg store.UpdateDepartmentParams) (int64, error)
 	DeleteDepartment(ctx context.Context, id int32) (int64, error)
-	// ngành
+	// majors
 	ListMajors(ctx context.Context) ([]store.ListMajorsRow, error)
 	GetMajor(ctx context.Context, id int32) (store.Major, error)
 	CreateMajor(ctx context.Context, arg store.CreateMajorParams) (int32, error)
 	UpdateMajor(ctx context.Context, arg store.UpdateMajorParams) (int64, error)
 	DeleteMajor(ctx context.Context, id int32) (int64, error)
-	// môn học
+	// subjects
 	ListSubjects(ctx context.Context, departmentID *int32) ([]store.ListSubjectsRow, error)
 	GetSubject(ctx context.Context, id int32) (store.Subject, error)
 	CreateSubject(ctx context.Context, arg store.CreateSubjectParams) (int32, error)
 	UpdateSubject(ctx context.Context, arg store.UpdateSubjectParams) (int64, error)
 	DeleteSubject(ctx context.Context, id int32) (int64, error)
-	// phòng
+	// rooms
 	ListRoomsCatalog(ctx context.Context) ([]store.ListRoomsCatalogRow, error)
 	GetRoom(ctx context.Context, id int32) (store.Room, error)
 	CreateRoom(ctx context.Context, arg store.CreateRoomParams) (int32, error)
 	UpdateRoom(ctx context.Context, arg store.UpdateRoomParams) (int64, error)
 	DeleteRoom(ctx context.Context, id int32) (int64, error)
-	// giảng viên
+	// lecturers
 	ListLecturers(ctx context.Context, departmentID *int32) ([]store.ListLecturersRow, error)
 	GetLecturer(ctx context.Context, id int32) (store.Lecturer, error)
 	CreateLecturer(ctx context.Context, arg store.CreateLecturerParams) (int32, error)
 	UpdateLecturer(ctx context.Context, arg store.UpdateLecturerParams) (int64, error)
 	DeleteLecturer(ctx context.Context, id int32) (int64, error)
-	// lớp
+	// classes
 	ListStudentClasses(ctx context.Context) ([]store.ListStudentClassesRow, error)
 	GetStudentClass(ctx context.Context, id int32) (store.StudentClass, error)
 	CreateStudentClass(ctx context.Context, arg store.CreateStudentClassParams) (int32, error)
 	UpdateStudentClass(ctx context.Context, arg store.UpdateStudentClassParams) (int64, error)
 	DeleteStudentClass(ctx context.Context, id int32) (int64, error)
-	// sinh viên
+	// students
 	ListStudents(ctx context.Context, arg store.ListStudentsParams) ([]store.ListStudentsRow, error)
 	CountStudents(ctx context.Context, arg store.CountStudentsParams) (int32, error)
 	GetStudent(ctx context.Context, id int32) (store.Student, error)
 	CreateStudent(ctx context.Context, arg store.CreateStudentParams) (int32, error)
 	UpdateStudent(ctx context.Context, arg store.UpdateStudentParams) (int64, error)
 	DeleteStudent(ctx context.Context, id int32) (int64, error)
-	// bảng quy đổi tín chỉ
+	// credit rules
 	ListCreditRules(ctx context.Context) ([]store.ListCreditRulesRow, error)
 	GetCreditRule(ctx context.Context, credits int16) (store.CreditRule, error)
 	CreateCreditRule(ctx context.Context, arg store.CreateCreditRuleParams) (int16, error)
 	UpdateCreditRule(ctx context.Context, arg store.UpdateCreditRuleParams) (int64, error)
 	DeleteCreditRule(ctx context.Context, credits int16) (int64, error)
-	// loại phòng (chỉ xem)
+	// room types (read-only)
 	ListRoomTypes(ctx context.Context) ([]store.ListRoomTypesRow, error)
 
-	// danh sách đổ vào ô chọn
+	// select box options
 	OptionsDepartments(ctx context.Context) ([]store.OptionsDepartmentsRow, error)
 	OptionsMajors(ctx context.Context) ([]store.OptionsMajorsRow, error)
 	OptionsRoomTypes(ctx context.Context) ([]store.OptionsRoomTypesRow, error)
@@ -79,8 +78,8 @@ type Store interface {
 	relationStore
 }
 
-// Resources dựng mô tả của mọi danh mục, theo đúng thứ tự hiện trên trang /catalog.
-// Thứ tự xếp theo chiều phụ thuộc: khoa/ngành trước (những thứ khác trỏ tới), sinh viên sau.
+// Resources describes every catalog table in the order of the /catalog page, which follows the
+// dependencies: departments and majors first, students last.
 func Resources(s Store) []*Resource {
 	return []*Resource{
 		departments(s),
@@ -94,8 +93,6 @@ func Resources(s Store) []*Resource {
 		roomTypes(s),
 	}
 }
-
-// --- khoa ----------------------------------------------------------------------
 
 func departments(s Store) *Resource {
 	r := &Resource{
@@ -164,8 +161,6 @@ func departments(s Store) *Resource {
 	}
 	return r
 }
-
-// --- ngành ---------------------------------------------------------------------
 
 func majors(s Store) *Resource {
 	r := &Resource{
@@ -243,8 +238,6 @@ func majors(s Store) *Resource {
 	}
 	return r
 }
-
-// --- môn học -------------------------------------------------------------------
 
 func subjects(s Store) *Resource {
 	r := &Resource{
@@ -345,8 +338,6 @@ func subjects(s Store) *Resource {
 	return r
 }
 
-// --- phòng ---------------------------------------------------------------------
-
 func rooms(s Store) *Resource {
 	r := &Resource{
 		Slug:   "rooms",
@@ -429,8 +420,6 @@ func rooms(s Store) *Resource {
 	}
 	return r
 }
-
-// --- giảng viên ----------------------------------------------------------------
 
 func lecturers(s Store) *Resource {
 	r := &Resource{
@@ -532,8 +521,6 @@ func lecturers(s Store) *Resource {
 	return r
 }
 
-// --- lớp -----------------------------------------------------------------------
-
 func classes(s Store) *Resource {
 	r := &Resource{
 		Slug:   "classes",
@@ -607,8 +594,6 @@ func classes(s Store) *Resource {
 	}
 	return r
 }
-
-// --- sinh viên -----------------------------------------------------------------
 
 func students(s Store) *Resource {
 	r := &Resource{
@@ -714,8 +699,6 @@ func students(s Store) *Resource {
 	return r
 }
 
-// --- bảng quy đổi tín chỉ ------------------------------------------------------
-
 func creditRules(s Store) *Resource {
 	r := &Resource{
 		Slug:   "credit-rules",
@@ -809,8 +792,6 @@ func creditRules(s Store) *Resource {
 	return r
 }
 
-// --- loại phòng (chỉ xem) ------------------------------------------------------
-
 func roomTypes(s Store) *Resource {
 	r := &Resource{
 		Slug:     "room-types",
@@ -842,16 +823,14 @@ func roomTypes(s Store) *Resource {
 	return r
 }
 
-// --- dùng chung ----------------------------------------------------------------
-
 func id32(n int32) string { return strconv.Itoa(int(n)) }
 
-// all gói danh sách đã lấy hết thành một "trang" duy nhất.
+// all wraps a complete list as a single page.
 func all(rows []Row) Page {
 	return Page{Rows: rows, Total: len(rows), Page: 1, PerPage: len(rows)}
 }
 
-// notFound đổi pgx.ErrNoRows thành ErrNotFound để handler trả 404; lỗi khác giữ nguyên.
+// notFound maps pgx.ErrNoRows to ErrNotFound, which the handler turns into 404.
 func notFound(err error) error {
 	if errors.Is(err, pgx.ErrNoRows) {
 		return ErrNotFound

@@ -13,17 +13,6 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
-// Trang kiểm tra dữ liệu.
-//
-// Sửa danh mục là có thể làm dữ liệu không xếp lịch được: bỏ hết giảng viên dạy được một môn, đổi
-// bảng quy đổi thành môn học quá 15 tuần, xoá phòng to nhất trong khi có lớp-môn đông hơn mọi
-// phòng còn lại. Những lỗi đó **không** phải lỗi của một dòng nên không CHECK được ở DB.
-//
-// Thay vì viết một bộ quy tắc cảnh báo riêng, trang này chạy lại đúng hai thứ mà việc tạo run sẽ
-// chạy: internal/snapshot dựng input_snapshot rồi kiểm tra bằng JSON Schema + kiểm tra ngữ nghĩa
-// (bản Go của contracts/validate.py). Nhờ vậy không có chuyện trang này nói "sạch" mà bấm tạo run
-// lại báo lỗi, và danh sách lỗi đúng bằng danh sách mà worker Python sẽ thấy.
-
 type checkStore interface {
 	snapshot.Store
 	ListSemesters(ctx context.Context) ([]store.Semester, error)
@@ -31,6 +20,15 @@ type checkStore interface {
 	CountLecturersPerSubject(ctx context.Context) ([]store.CountLecturersPerSubjectRow, error)
 }
 
+// checker serves the data check page.
+//
+// Catalog edits can leave a semester unschedulable: removing the last lecturer of a subject,
+// changing a credit rule so a subject runs past 15 weeks, deleting the only room large enough for
+// a section. None of these is a single-row problem, so no CHECK constraint can catch them.
+//
+// Rather than keep its own rules, the page does exactly what creating a run does: build the
+// snapshot and validate it. It cannot call data clean that run creation would reject, and its
+// errors are the ones the worker would see.
 type checker struct {
 	store     checkStore
 	validator *snapshot.Validator
@@ -39,7 +37,7 @@ type checker struct {
 	now       func() time.Time
 }
 
-// NewChecker dựng trang kiểm tra. validator là cùng một bản dùng cho việc tạo run.
+// NewChecker returns the data check page. v must be the validator run creation uses.
 func NewChecker(s checkStore, v *snapshot.Validator, r *web.Renderer, log *slog.Logger) *checker {
 	return &checker{store: s, validator: v, renderer: r, log: log, now: time.Now}
 }
@@ -55,7 +53,7 @@ type checkVM struct {
 	Stats      []stat
 }
 
-// fragileRow là một môn đáng chú ý: không ai dạy được, hoặc chỉ còn một người dạy được.
+// fragileRow is a subject that no lecturer, or only one, can teach.
 type fragileRow struct {
 	Code  string
 	Name  string
@@ -84,7 +82,7 @@ func (c *checker) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Mặc định kiểm tra học kỳ mới nhất (ListSemesters sắp theo start_date giảm dần).
+	// Default to the latest semester; ListSemesters orders by start_date descending.
 	vm.SemesterID = vm.Semesters[0].Value
 	if v := r.URL.Query().Get("semester"); v != "" {
 		vm.SemesterID = v
@@ -95,8 +93,8 @@ func (c *checker) page(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Môn không có giảng viên nào dạy được: lỗi hay gặp nhất sau khi sửa danh mục, và snapshot
-	// cũng báo - nhưng ở đây có thêm mã khoa để sửa cho nhanh.
+	// The snapshot check reports these too, but this list adds the department code, which makes
+	// the most common catalog mistake quicker to fix.
 	noLecturer, err := c.store.SubjectsWithoutLecturer(r.Context(), semesterID)
 	if err != nil {
 		vm.DBOnline, vm.Error = false, err.Error()
@@ -107,8 +105,8 @@ func (c *checker) page(w http.ResponseWriter, r *http.Request) {
 		vm.NoLecturer = append(vm.NoLecturer, fragileRow{Code: s.Code, Name: s.Name, Extra: "khoa " + s.DepartmentCode})
 	}
 
-	// Môn chỉ còn đúng một giảng viên dạy được: chưa phải lỗi, nhưng bỏ một dòng nữa là lỗi, và
-	// H3 (một giảng viên không dạy hai lớp cùng giờ) sẽ rất chặt.
+	// One lecturer is not an error yet, but one more removal makes it one, and H3 (no lecturer
+	// in two places at once) gets very tight.
 	counts, err := c.store.CountLecturersPerSubject(r.Context())
 	if err != nil {
 		vm.DBOnline, vm.Error = false, err.Error()
@@ -121,7 +119,7 @@ func (c *checker) page(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	// Phần chính: dựng snapshot rồi kiểm tra đúng như lúc tạo run.
+	// The main check: build and validate the snapshot exactly as run creation does.
 	snap, err := snapshot.Build(r.Context(), c.store, semesterID, c.now())
 	if err != nil {
 		vm.Checked = true
@@ -152,6 +150,6 @@ func totalPeriods(s *snapshot.Snapshot) int {
 }
 
 func (c *checker) fail(w http.ResponseWriter, vm checkVM, err error) {
-	c.log.Error("lỗi trang kiểm tra dữ liệu", "err", err)
+	c.log.Error("render data check page", "err", err)
 	c.renderer.Render(w, http.StatusInternalServerError, "catalog_check.html", vm)
 }

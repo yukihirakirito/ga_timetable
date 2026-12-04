@@ -1,15 +1,9 @@
-// Phần params của một run: đọc contracts/run_params.schema.json rồi dùng chính nó làm ba việc
-// - sinh form tạo run (thứ tự trường, nhãn, khoảng giá trị, giá trị mặc định),
-// - đọc form người dùng gửi lên thành JSON params,
-// - kiểm tra JSON đó trước khi ghi vào schedule_runs.params.
-//
-// Nhờ vậy mặc định chỉ khai báo một chỗ (khoá "default" trong schema, có test Python chốt nó khớp
-// GAParams/Weights), và thêm tham số mới vào hợp đồng là nó tự hiện trên giao diện.
 package runs
 
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -23,30 +17,29 @@ import (
 
 const paramsSchemaID = "https://ga-timetable.local/contracts/run_params.schema.json"
 
-// ParamsSchemaPath trả về đường dẫn hợp đồng params. Đọc lúc chạy (không go:embed) để chỉ có
-// một bản dùng chung với Python, giống cách internal/snapshot đọc input_snapshot.schema.json.
+// ParamsSchemaPath returns the location of the run params contract shared with the solver.
 func ParamsSchemaPath(repoRoot string) string {
 	return filepath.Join(repoRoot, "contracts", "run_params.schema.json")
 }
 
-// Field là một tham số trong hợp đồng, đã chuyển sang dạng template dùng trực tiếp được.
+// Field is one parameter of the contract, in the shape the form template needs.
 type Field struct {
-	Section  string // "ga" hoặc "weights"
+	Section  string // "ga" or "weights"
 	Name     string // "pop_size"
-	Key      string // "ga.pop_size" - thuộc tính name của <input>
-	Label    string // description trong schema
-	Kind     string // "int", "number" hoặc "bool"
-	Nullable bool   // cho phép bỏ trống (hiện chỉ có time_limit)
-	Min      string // thuộc tính min của <input>, rỗng nếu schema không chặn
+	Key      string // "ga.pop_size", the name attribute of the <input>
+	Label    string // the description in the schema
+	Kind     string // "int", "number" or "bool"
+	Nullable bool   // may be left empty (only time_limit for now)
+	Min      string // min attribute of the <input>, empty if the schema sets none
 	Max      string
 	Step     string
-	Range    string // gợi ý khoảng giá trị hiển thị cạnh nhãn
-	Value    string // giá trị điền sẵn (mặc định, hoặc thứ người dùng vừa gửi)
-	Checked  bool   // dùng cho Kind == "bool"
-	Error    string // lỗi của riêng trường này
+	Range    string // allowed range, shown next to the label
+	Value    string // prefilled value: the default, or what the user just sent
+	Checked  bool   // for Kind == "bool"
+	Error    string // error for this field only
 }
 
-// Section là một nhóm trường trên form.
+// Section is a group of fields on the form.
 type Section struct {
 	Name   string
 	Title  string
@@ -58,14 +51,15 @@ var sectionTitles = map[string]string{
 	"weights": "Trọng số điểm phạt",
 }
 
-// ParamsSchema là hợp đồng params đã nạp: bản biên dịch để kiểm tra, cộng danh sách trường
-// theo đúng thứ tự trong file.
+// ParamsSchema is the loaded contracts/run_params.schema.json. The one file drives the run form
+// (field order, labels, ranges, defaults), parses the submitted form into params JSON, and
+// validates that JSON before it is stored. Defaults therefore live in a single place (the
+// "default" keys, which a Python test pins to GAParams/Weights), and a parameter added to the
+// contract shows up on the form without code changes.
 type ParamsSchema struct {
 	compiled *jsonschema.Schema
 	sections []Section
 }
-
-// --- nạp schema ----------------------------------------------------------------
 
 type propDoc struct {
 	Type             any             `json:"type"`
@@ -83,7 +77,7 @@ type objectDoc struct {
 func NewParamsSchema(path string) (*ParamsSchema, error) {
 	raw, err := os.ReadFile(path)
 	if err != nil {
-		return nil, fmt.Errorf("đọc hợp đồng params: %w", err)
+		return nil, err
 	}
 	compiled, err := contract.Compile(path, paramsSchemaID)
 	if err != nil {
@@ -139,15 +133,15 @@ func parseSections(raw []byte) ([]Section, error) {
 	return out, nil
 }
 
-// orderedKeys trả về khoá của một object JSON theo đúng thứ tự trong file; map của Go không giữ
-// thứ tự nên phải đọc bằng luồng token.
+// orderedKeys returns the keys of a JSON object in file order. Go maps do not keep order, so it
+// walks the token stream.
 func orderedKeys(raw json.RawMessage) ([]string, error) {
 	if len(raw) == 0 {
-		return nil, fmt.Errorf("thiếu khối properties")
+		return nil, errors.New("no properties object")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	if tok, err := dec.Token(); err != nil || tok != json.Delim('{') {
-		return nil, fmt.Errorf("properties phải là object JSON")
+		return nil, errors.New("properties is not a JSON object")
 	}
 	var keys []string
 	for dec.More() {
@@ -157,7 +151,7 @@ func orderedKeys(raw json.RawMessage) ([]string, error) {
 		}
 		key, ok := tok.(string)
 		if !ok {
-			return nil, fmt.Errorf("khoá không phải chuỗi: %v", tok)
+			return nil, fmt.Errorf("non-string key %v", tok)
 		}
 		var skip json.RawMessage
 		if err := dec.Decode(&skip); err != nil {
@@ -174,7 +168,7 @@ func toField(section, name string, d propDoc) (Field, error) {
 	switch t := d.Type.(type) {
 	case string:
 		f.Kind = t
-	case []any: // ví dụ ["number", "null"]
+	case []any: // e.g. ["number", "null"]
 		for _, v := range t {
 			s, _ := v.(string)
 			if s == "null" {
@@ -184,7 +178,7 @@ func toField(section, name string, d propDoc) (Field, error) {
 			}
 		}
 	default:
-		return f, fmt.Errorf("%s: không đọc được \"type\"", f.Key)
+		return f, fmt.Errorf("%s: unreadable \"type\"", f.Key)
 	}
 
 	switch f.Kind {
@@ -195,7 +189,7 @@ func toField(section, name string, d propDoc) (Field, error) {
 	case "boolean":
 		f.Kind = "bool"
 	default:
-		return f, fmt.Errorf("%s: kiểu %q chưa hỗ trợ trên form", f.Key, f.Kind)
+		return f, fmt.Errorf("%s: type %q is not supported on the form", f.Key, f.Kind)
 	}
 
 	if d.Minimum != nil {
@@ -204,8 +198,8 @@ func toField(section, name string, d propDoc) (Field, error) {
 	if d.Maximum != nil {
 		f.Max = trimNum(*d.Maximum)
 	}
-	// exclusiveMinimum không diễn đạt được bằng thuộc tính min của HTML (min là bao gồm),
-	// nên chỉ ghi vào gợi ý; schema vẫn chặn khi gửi lên.
+	// The HTML min attribute is inclusive and cannot express exclusiveMinimum, so it only goes into
+	// the hint; the schema still rejects the value on submit.
 	switch {
 	case d.ExclusiveMinimum != nil && f.Max != "":
 		f.Range = "> " + trimNum(*d.ExclusiveMinimum) + ", ≤ " + f.Max
@@ -218,7 +212,7 @@ func toField(section, name string, d propDoc) (Field, error) {
 	}
 
 	if len(d.Default) == 0 {
-		return f, fmt.Errorf("%s: thiếu khoá \"default\" trong hợp đồng", f.Key)
+		return f, fmt.Errorf("%s: no \"default\" in the contract", f.Key)
 	}
 	var def any
 	if err := json.Unmarshal(d.Default, &def); err != nil {
@@ -232,18 +226,16 @@ func toField(section, name string, d propDoc) (Field, error) {
 	case float64:
 		f.Value = trimNum(v)
 	default:
-		return f, fmt.Errorf("%s: mặc định %v chưa hỗ trợ trên form", f.Key, def)
+		return f, fmt.Errorf("%s: default %v is not supported on the form", f.Key, def)
 	}
 	return f, nil
 }
 
-// trimNum in số không có số 0 thừa: 30 chứ không phải 30.000000, 0.8 chứ không phải 0.80000.
+// trimNum formats a number without trailing zeros: 30, not 30.000000.
 func trimNum(v float64) string { return strconv.FormatFloat(v, 'f', -1, 64) }
 
-// --- form ----------------------------------------------------------------------
-
-// Form trả về các nhóm trường để render. values rỗng thì mọi trường mang giá trị mặc định;
-// ngược lại giữ đúng thứ người dùng vừa gửi (để form báo lỗi mà không mất dữ liệu đã nhập).
+// Form returns the field groups to render. With no values every field shows its default;
+// otherwise it shows what the user sent, so a form with errors keeps the input.
 func (s *ParamsSchema) Form(values map[string]string, fieldErrors map[string]string) []Section {
 	out := make([]Section, len(s.sections))
 	for i, sec := range s.sections {
@@ -256,7 +248,7 @@ func (s *ParamsSchema) Form(values map[string]string, fieldErrors map[string]str
 				continue
 			}
 			if f.Kind == "bool" {
-				// checkbox không được tick thì trình duyệt không gửi gì cả
+				// browsers send nothing for an unchecked checkbox
 				_, on := values[f.Key]
 				f.Checked, f.Value = on, "true"
 				continue
@@ -270,15 +262,15 @@ func (s *ParamsSchema) Form(values map[string]string, fieldErrors map[string]str
 	return out
 }
 
-// Defaults trả về params đầy đủ toàn bộ mặc định.
+// Defaults returns complete params with every default filled in.
 func (s *ParamsSchema) Defaults() map[string]any {
 	p, _, _ := s.ParseForm(nil)
 	return p
 }
 
-// ParseForm dựng params **đầy đủ** (mọi trường, đã điền mặc định cho chỗ bỏ trống) từ form.
-// Lưu đầy đủ như worker.enqueue để sau này đổi mặc định không làm đổi nghĩa run cũ.
-// Trả về lỗi theo từng trường cộng danh sách lỗi để hiển thị.
+// ParseForm builds complete params from the form, with defaults for empty fields. Storing every
+// value, as the solver's enqueue does, keeps old runs meaningful after a default changes.
+// It returns per-field errors plus a list of messages for the page.
 func (s *ParamsSchema) ParseForm(values map[string]string) (map[string]any, map[string]string, []string) {
 	params := make(map[string]any, len(s.sections))
 	fieldErrors := map[string]string{}
@@ -303,7 +295,7 @@ func (s *ParamsSchema) ParseForm(values map[string]string) (map[string]any, map[
 				raw = strings.TrimSpace(raw)
 			}
 			if !sent || raw == "" {
-				// Bỏ trống: trường nullable thành null, còn lại lấy mặc định của hợp đồng.
+				// empty: null if nullable, otherwise the contract default
 				if f.Nullable {
 					obj[f.Name] = nil
 				} else if f.Value != "" {
@@ -343,12 +335,10 @@ func mustNum(f Field) any {
 	return v
 }
 
-// --- kiểm tra ------------------------------------------------------------------
-
-// ValidateParams kiểm tra params theo hợp đồng, rồi thêm hai điều kiện chéo mà JSON Schema
-// không diễn đạt được - đúng hai điều kiện solver/src/solver/params.py đang kiểm.
+// ValidateParams checks params against the contract, then the two cross-field rules JSON Schema
+// cannot express. They are the same two rules solver/src/solver/params.py checks.
 func (s *ParamsSchema) ValidateParams(params map[string]any) []string {
-	// Đi qua một vòng JSON để giá trị đúng kiểu thư viện mong đợi (float64, map[string]any...).
+	// Round-trip through JSON so values have the types the library expects (float64, map[string]any).
 	raw, err := json.Marshal(params)
 	if err != nil {
 		return []string{"không mã hoá được params: " + err.Error()}
@@ -388,11 +378,9 @@ func numOf(v any) (float64, bool) {
 	return 0, false
 }
 
-// --- đọc params đã lưu ---------------------------------------------------------
-
-// Values trải params JSON (cột schedule_runs.params) thành map "ga.pop_size" -> chuỗi, để hiển thị
-// lại bằng Form theo đúng thứ tự và nhãn của hợp đồng. Trường boolean chỉ có mặt trong map khi
-// bằng true, đúng quy ước checkbox của Form.
+// Values flattens stored params (schedule_runs.params) into "ga.pop_size" -> string, so Form can
+// show them with the contract's order and labels. A boolean appears only when true, matching how
+// Form treats checkboxes.
 func (s *ParamsSchema) Values(raw []byte) (map[string]string, error) {
 	if len(raw) == 0 {
 		return map[string]string{}, nil

@@ -11,13 +11,11 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/runs"
 )
 
-// Các test này không cần database: chỉ đọc contracts/run_params.schema.json.
-
 func paramsSchema(t *testing.T) *runs.ParamsSchema {
 	t.Helper()
 	root, err := config.RepoRoot()
 	if err != nil {
-		t.Fatalf("gốc repo: %v", err)
+		t.Fatal(err)
 	}
 	s, err := runs.NewParamsSchema(runs.ParamsSchemaPath(root))
 	if err != nil {
@@ -26,27 +24,27 @@ func paramsSchema(t *testing.T) *runs.ParamsSchema {
 	return s
 }
 
-// Form phải bám đúng hợp đồng: thêm tham số vào schema là nó tự hiện trên giao diện.
-func TestFormBamTheoHopDong(t *testing.T) {
+// A parameter added to the schema must show up on the form by itself.
+func TestFormFollowsSchema(t *testing.T) {
 	s := paramsSchema(t)
 	sections := s.Form(nil, nil)
 	if len(sections) != 2 || sections[0].Name != "ga" || sections[1].Name != "weights" {
-		t.Fatalf("các nhóm = %+v, muốn ga rồi weights", sections)
+		t.Fatalf("sections = %+v, want ga then weights", sections)
 	}
 
-	// Thứ tự trường phải đúng như trong file, không phải thứ tự ngẫu nhiên của map Go.
+	// Fields keep file order, not Go's random map order.
 	var names []string
 	for _, f := range sections[0].Fields {
 		names = append(names, f.Name)
 		if f.Label == "" {
-			t.Errorf("%s: thiếu nhãn (description)", f.Key)
+			t.Errorf("%s: no label (description)", f.Key)
 		}
 		if f.Key != "ga."+f.Name {
 			t.Errorf("%s: Key = %q", f.Name, f.Key)
 		}
 	}
 	if got := strings.Join(names[:4], ","); got != "pop_size,generations,elite,tournament_k" {
-		t.Errorf("thứ tự trường ga = %s", got)
+		t.Errorf("ga field order = %s", got)
 	}
 
 	byName := map[string]runs.Field{}
@@ -59,10 +57,10 @@ func TestFormBamTheoHopDong(t *testing.T) {
 		t.Errorf("pop_size = %+v", f)
 	}
 	if f := byName["ga.local_search"]; f.Kind != "bool" || !f.Checked {
-		t.Errorf("local_search = %+v, muốn bool đang bật", f)
+		t.Errorf("local_search = %+v, want a checked bool", f)
 	}
 	if f := byName["ga.time_limit"]; !f.Nullable || f.Value != "" {
-		t.Errorf("time_limit = %+v, muốn nullable và trống", f)
+		t.Errorf("time_limit = %+v, want nullable and empty", f)
 	}
 	if f := byName["ga.crossover_rate"]; f.Kind != "number" || f.Value != "0.8" {
 		t.Errorf("crossover_rate = %+v", f)
@@ -72,77 +70,77 @@ func TestFormBamTheoHopDong(t *testing.T) {
 	}
 }
 
-// Params luôn được lưu ở dạng đầy đủ, giống worker.enqueue, để đổi mặc định sau này không làm
-// đổi nghĩa run cũ.
-func TestParseFormLuonDayDuVaDienMacDinh(t *testing.T) {
+// Params are always stored complete, as the solver's enqueue stores them, so changing a default
+// later does not change the meaning of old runs.
+func TestParseFormFillsDefaults(t *testing.T) {
 	s := paramsSchema(t)
 	params, fieldErrors, errs := s.ParseForm(nil)
 	if len(errs) > 0 || len(fieldErrors) > 0 {
-		t.Fatalf("mặc định mà vẫn lỗi: %v %v", errs, fieldErrors)
+		t.Fatalf("defaults produce errors: %v %v", errs, fieldErrors)
 	}
 	ga, ok := params["ga"].(map[string]any)
 	if !ok {
 		t.Fatalf("params[ga] = %T", params["ga"])
 	}
 	if len(ga) != 14 {
-		t.Errorf("ga có %d trường, muốn 14", len(ga))
+		t.Errorf("ga has %d fields, want 14", len(ga))
 	}
 	if ga["pop_size"] != 30 || ga["local_search"] != true || ga["crossover_rate"] != 0.8 {
-		t.Errorf("mặc định ga sai: %v", ga)
+		t.Errorf("wrong ga defaults: %v", ga)
 	}
 	if v, ok := ga["time_limit"]; !ok || v != nil {
-		t.Errorf("time_limit = %v (có mặt: %v), muốn null", v, ok)
+		t.Errorf("time_limit = %v (present: %v), want null", v, ok)
 	}
 	w := params["weights"].(map[string]any)
 	if len(w) != 8 || w["hard"] != 10000.0 || w["S2"] != 5.0 {
-		t.Errorf("mặc định weights sai: %v", w)
+		t.Errorf("wrong weight defaults: %v", w)
 	}
 	if errs := s.ValidateParams(params); len(errs) > 0 {
-		t.Errorf("mặc định phải hợp lệ, nhưng: %v", errs)
+		t.Errorf("defaults are invalid: %v", errs)
 	}
 
-	// Ô bỏ trống thì lấy mặc định, không phải 0.
+	// An empty field takes the default, not 0.
 	params, _, errs = s.ParseForm(map[string]string{"ga.generations": "5", "ga.pop_size": "", "ga.local_search": "true"})
 	if len(errs) > 0 {
-		t.Fatalf("lỗi: %v", errs)
+		t.Fatal(errs)
 	}
 	ga = params["ga"].(map[string]any)
 	if ga["generations"] != 5 || ga["pop_size"] != 30 {
-		t.Errorf("generations=%v pop_size=%v, muốn 5 và 30", ga["generations"], ga["pop_size"])
+		t.Errorf("generations=%v pop_size=%v, want 5 and 30", ga["generations"], ga["pop_size"])
 	}
 }
 
-// Checkbox không được tick thì trình duyệt không gửi gì cả: phải hiểu là false, không phải mặc định.
-func TestParseFormHieuCheckboxKhongTick(t *testing.T) {
+// Browsers send nothing for an unchecked checkbox; that means false, not the default.
+func TestParseFormUncheckedCheckbox(t *testing.T) {
 	s := paramsSchema(t)
 	params, _, _ := s.ParseForm(map[string]string{"ga.generations": "5"})
 	if ga := params["ga"].(map[string]any); ga["local_search"] != false {
-		t.Errorf("local_search = %v, muốn false", ga["local_search"])
+		t.Errorf("local_search = %v, want false", ga["local_search"])
 	}
 }
 
-func TestParseFormBatGiaTriKhongPhaiSo(t *testing.T) {
+func TestParseFormRejectsNonNumbers(t *testing.T) {
 	s := paramsSchema(t)
 	_, fieldErrors, errs := s.ParseForm(map[string]string{"ga.pop_size": "ba mươi", "weights.S1": "x"})
 	if len(errs) != 2 {
-		t.Errorf("lỗi = %v, muốn 2", errs)
+		t.Errorf("errors = %v, want 2", errs)
 	}
 	if fieldErrors["ga.pop_size"] == "" || fieldErrors["weights.S1"] == "" {
-		t.Errorf("lỗi theo trường = %v", fieldErrors)
+		t.Errorf("field errors = %v", fieldErrors)
 	}
 }
 
-// Hai điều kiện chéo phải khớp solver/src/solver/params.py, nếu không Go cho tạo run mà worker
-// lại đánh FAILED ngay.
-func TestValidateParamsBatLoiNhuBenPython(t *testing.T) {
+// The cross-field rules must match solver/src/solver/params.py, or Go would accept runs that the
+// worker then marks FAILED.
+func TestValidateParamsMatchesPython(t *testing.T) {
 	s := paramsSchema(t)
 	cases := []struct {
 		name   string
 		values map[string]string
 		want   string
 	}{
-		{"pop_size dưới mức tối thiểu", map[string]string{"ga.pop_size": "1"}, "pop_size"},
-		{"generations âm", map[string]string{"ga.generations": "-1"}, "generations"},
+		{"pop_size below minimum", map[string]string{"ga.pop_size": "1"}, "pop_size"},
+		{"negative generations", map[string]string{"ga.generations": "-1"}, "generations"},
 		{"crossover_rate > 1", map[string]string{"ga.crossover_rate": "1.5"}, "crossover_rate"},
 		{"hard = 0", map[string]string{"weights.hard": "0"}, "hard"},
 		{"elite >= pop_size", map[string]string{"ga.pop_size": "4", "ga.elite": "4"}, "elite"},
@@ -154,17 +152,17 @@ func TestValidateParamsBatLoiNhuBenPython(t *testing.T) {
 			params, _, errs := s.ParseForm(c.values)
 			errs = append(errs, s.ValidateParams(params)...)
 			if len(errs) == 0 {
-				t.Fatal("muốn có lỗi")
+				t.Fatal("want an error")
 			}
 			if !strings.Contains(strings.Join(errs, "\n"), c.want) {
-				t.Errorf("lỗi không nhắc %q: %v", c.want, errs)
+				t.Errorf("errors do not mention %q: %v", c.want, errs)
 			}
 		})
 	}
 }
 
-// Trang chi tiết hiện lại params đã lưu, theo đúng thứ tự và nhãn của hợp đồng.
-func TestValuesDocLaiParamsDaLuu(t *testing.T) {
+// The detail page shows stored params with the contract's order and labels.
+func TestValuesFromStoredParams(t *testing.T) {
 	s := paramsSchema(t)
 	raw, err := json.Marshal(map[string]any{
 		"ga":      map[string]any{"pop_size": 12, "local_search": false, "time_limit": nil, "crossover_rate": 0.55},
@@ -181,10 +179,10 @@ func TestValuesDocLaiParamsDaLuu(t *testing.T) {
 		t.Errorf("values = %v", values)
 	}
 	if _, ok := values["ga.local_search"]; ok {
-		t.Error("local_search = false thì không được có trong map (quy ước checkbox)")
+		t.Error("local_search = false must be absent from the map, like an unchecked checkbox")
 	}
 	if _, ok := values["ga.time_limit"]; ok {
-		t.Error("time_limit null thì không được có trong map")
+		t.Error("null time_limit must be absent from the map")
 	}
 
 	byKey := map[string]runs.Field{}
@@ -194,15 +192,14 @@ func TestValuesDocLaiParamsDaLuu(t *testing.T) {
 		}
 	}
 	if f := byKey["ga.pop_size"]; f.Value != "12" {
-		t.Errorf("pop_size hiện lại = %q", f.Value)
+		t.Errorf("pop_size shown as %q", f.Value)
 	}
 	if f := byKey["ga.local_search"]; f.Checked {
-		t.Error("local_search phải hiện là tắt")
+		t.Error("local_search shown as checked, want unchecked")
 	}
 }
 
-// Form sai thì trả lại đúng thứ người dùng vừa nhập, kèm lỗi của từng ô.
-func TestFormGiuGiaTriVaLoiCuaTungO(t *testing.T) {
+func TestFormKeepsValuesAndFieldErrors(t *testing.T) {
 	s := paramsSchema(t)
 	values := map[string]string{"ga.pop_size": "ba mươi"}
 	sections := s.Form(values, map[string]string{"ga.pop_size": "phải là số nguyên"})
@@ -211,15 +208,15 @@ func TestFormGiuGiaTriVaLoiCuaTungO(t *testing.T) {
 			continue
 		}
 		if f.Value != "ba mươi" || f.Error == "" {
-			t.Errorf("pop_size = %+v, muốn giữ giá trị cũ kèm lỗi", f)
+			t.Errorf("pop_size = %+v, want the input kept with its error", f)
 		}
 		return
 	}
-	t.Fatal("không tìm thấy trường ga.pop_size")
+	t.Fatal("no ga.pop_size field")
 }
 
-func TestNewParamsSchemaBaoLoiKhiThieuFile(t *testing.T) {
+func TestNewParamsSchemaMissingFile(t *testing.T) {
 	if _, err := runs.NewParamsSchema(filepath.Join(os.TempDir(), "khong-co-file-nay.json")); err == nil {
-		t.Fatal("muốn có lỗi khi thiếu hợp đồng params")
+		t.Fatal("want an error for a missing params contract")
 	}
 }

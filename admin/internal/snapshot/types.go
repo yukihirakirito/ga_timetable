@@ -1,16 +1,15 @@
-// Package snapshot dựng và kiểm tra input_snapshot 2.0 - ranh giới duy nhất giữa web quản trị (Go)
-// và solver (Python). Xem contracts/README.md và contracts/input_snapshot.schema.json.
+// Package snapshot builds and validates input_snapshot 2.0, the only interface between the admin
+// app and the Python solver (see contracts/README.md).
 //
-// Khi tạo job, toàn bộ đầu vào được đóng băng vào schedule_runs.input_snapshot; solver chỉ đọc
-// snapshot, không truy vấn bảng danh mục. Mọi giá trị suy ra từ tín chỉ do Go tính sẵn.
+// Creating a run freezes the whole input into schedule_runs.input_snapshot. The solver reads only
+// the snapshot, never the catalog tables, so every value derived from credits is computed here.
 package snapshot
 
-// Version là giá trị schema_version mà Go sinh ra. Đổi cấu trúc thì tăng ở đây lẫn trong
-// contracts/input_snapshot.schema.json và solver/src/solver/problem.py.
+// Version is the schema_version this package writes. A structural change bumps it here, in
+// contracts/input_snapshot.schema.json and in solver/src/solver/problem.py.
 const Version = "2.0"
 
-// Thứ tự trường được giữ đúng như trong JSON Schema để JSON sinh ra dễ so sánh với
-// db/seeds/*.snapshot.json bằng mắt lẫn bằng diff.
+// Field order follows the JSON Schema, so the output diffs cleanly against db/seeds/*.snapshot.json.
 type Snapshot struct {
 	SchemaVersion string         `json:"schema_version"`
 	GeneratedAt   string         `json:"generated_at"`
@@ -27,7 +26,7 @@ type Snapshot struct {
 type Semester struct {
 	ID         int       `json:"id"`
 	Name       string    `json:"name"`
-	StartDate  string    `json:"start_date"` // YYYY-MM-DD, luôn là Thứ 2
+	StartDate  string    `json:"start_date"` // YYYY-MM-DD, always a Monday
 	EndDate    string    `json:"end_date"`
 	StudyWeeks int       `json:"study_weeks"`
 	ExamWeeks  int       `json:"exam_weeks"`
@@ -39,8 +38,8 @@ type Holiday struct {
 	Name string `json:"name"`
 }
 
-// TimeGrid là hằng số của bài toán (12 tiết/ngày, 6 ngày/tuần, 2 ca), không lấy từ DB.
-// Đưa vào snapshot để solver không phải hard-code ranh giới ca (H8).
+// TimeGrid is fixed by the problem (12 periods a day, 6 days a week, 2 shifts) and not stored in
+// the database. It travels in the snapshot so the solver need not hard-code shift boundaries (H8).
 type TimeGrid struct {
 	DaysPerWeek   int     `json:"days_per_week"`
 	PeriodsPerDay int     `json:"periods_per_day"`
@@ -53,7 +52,7 @@ type Shift struct {
 	LastPeriod  int    `json:"last_period"`
 }
 
-// DefaultTimeGrid khớp bảng tiết trong docs/decisions.md §3.
+// DefaultTimeGrid matches the period table in docs/decisions.md §3.
 func DefaultTimeGrid() TimeGrid {
 	return TimeGrid{
 		DaysPerWeek:   6,
@@ -82,7 +81,7 @@ type Lecturer struct {
 }
 
 type TimeRange struct {
-	Day        int `json:"day"` // 1 = Thứ 2 ... 6 = Thứ 7
+	Day        int `json:"day"` // 1 = Monday ... 6 = Saturday
 	PeriodFrom int `json:"period_from"`
 	PeriodTo   int `json:"period_to"`
 }
@@ -98,7 +97,7 @@ type Class struct {
 	ID     int    `json:"id"`
 	Code   string `json:"code"`
 	TermNo int    `json:"term_no"`
-	Size   int    `json:"size"` // đếm từ bảng students
+	Size   int    `json:"size"` // counted from the students table
 }
 
 type Section struct {
@@ -109,11 +108,11 @@ type Section struct {
 	PeriodsPerSession int `json:"periods_per_session"`
 	SessionsPerWeek   int `json:"sessions_per_week"`
 	TotalSessions     int `json:"total_sessions"`
-	Size              int `json:"size"` // sĩ số lớp + số sinh viên học thêm
+	Size              int `json:"size"` // class size plus students taking it as an extra
 }
 
-// StudentGroup: `Students` sinh viên của lớp `ClassID` học toàn bộ lớp-môn của lớp mình, cộng
-// các lớp-môn `ExtraSectionIDs` của lớp khác (H10). Sinh viên không học thêm không tạo nhóm.
+// StudentGroup is Students students of class ClassID who take every section of their own class
+// plus the sections ExtraSectionIDs of other classes (H10). Students without extras form no group.
 type StudentGroup struct {
 	ClassID         int   `json:"class_id"`
 	ExtraSectionIDs []int `json:"extra_section_ids"`

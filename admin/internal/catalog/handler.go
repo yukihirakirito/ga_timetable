@@ -11,7 +11,7 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
-// perPage: số dòng mỗi trang của danh mục có phân trang (chỉ sinh viên).
+// perPage is the page size of paged resources.
 const perPage = 50
 
 type Handler struct {
@@ -41,11 +41,8 @@ func NewHandler(s Store, check *checker, r *web.Renderer, log *slog.Logger) *Han
 	}
 }
 
-// Routes đăng ký cả CRUD chung lẫn các màn hình quan hệ.
-//
-// Mẫu đường dẫn của net/http chọn mẫu cụ thể hơn, nên "/catalog/check" thắng "/catalog/{res}",
-// và "/catalog/lecturers/{id}/subjects" thắng "/catalog/{res}/{id}/edit" (khác đoạn cuối nên
-// hai mẫu này không tranh nhau).
+// Routes registers the generic CRUD pages and the relation screens. ServeMux prefers the more
+// specific pattern, so "/catalog/check" wins over "/catalog/{res}".
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /catalog", h.index)
 	mux.HandleFunc("GET /catalog/check", h.check.page)
@@ -57,8 +54,6 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /catalog/{res}/{id}/delete", h.remove)
 	h.relations.routes(mux)
 }
-
-// --- view model ----------------------------------------------------------------
 
 type pageVM struct {
 	Title    string
@@ -95,18 +90,14 @@ type formVM struct {
 }
 
 func (h *Handler) fail(w http.ResponseWriter, tmpl string, vm any, err error) {
-	h.log.Error("lỗi trang danh mục", "template", tmpl, "err", err)
+	h.log.Error("render catalog page", "template", tmpl, "err", err)
 	h.renderer.Render(w, http.StatusInternalServerError, tmpl, vm)
 }
-
-// --- trang chỉ mục -------------------------------------------------------------
 
 func (h *Handler) index(w http.ResponseWriter, r *http.Request) {
 	vm := indexVM{pageVM: page("Danh mục"), Resources: h.resources}
 	h.renderer.Render(w, http.StatusOK, "catalog.html", vm)
 }
-
-// --- danh sách -----------------------------------------------------------------
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	res, ok := h.resource(w, r)
@@ -129,7 +120,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 		h.fail(w, "catalog_list.html", vm, err)
 		return
 	}
-	// Tìm kiếm xong còn ít dòng hơn: lùi về trang cuối thay vì hiện bảng rỗng.
+	// A search can leave fewer pages; show the last one rather than an empty table.
 	if res.Paged && q.Page > p.Pages() {
 		q.Page = p.Pages()
 		if p, err = res.List(r.Context(), q); err != nil {
@@ -140,15 +131,13 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	}
 	vm.Page = p
 
-	// htmx: ô tìm kiếm và nút phân trang chỉ thay phần bảng, không nạp lại cả trang.
+	// Search and pagination through htmx replace only the table.
 	if web.IsHTMX(r) {
 		h.renderer.RenderPartial(w, http.StatusOK, "catalog_list.html", "table", vm)
 		return
 	}
 	h.renderer.Render(w, http.StatusOK, "catalog_list.html", vm)
 }
-
-// --- thêm ----------------------------------------------------------------------
 
 func (h *Handler) newForm(w http.ResponseWriter, r *http.Request) {
 	res, ok := h.resource(w, r)
@@ -191,8 +180,8 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 
 	newID, err := res.Create(r.Context(), values)
 	if err == nil {
-		h.log.Info("đã thêm dòng danh mục", "resource", res.Slug, "id", newID)
-		// 303 để F5 ở trang danh sách không thêm lần nữa.
+		h.log.Info("row created", "resource", res.Slug, "id", newID)
+		// 303, so refreshing the list does not submit the form again.
 		http.Redirect(w, r, "/catalog/"+res.Slug, http.StatusSeeOther)
 		return
 	}
@@ -204,8 +193,6 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	}
 	h.renderFormError(w, r, vm, res, values, err, false)
 }
-
-// --- sửa -----------------------------------------------------------------------
 
 func (h *Handler) editForm(w http.ResponseWriter, r *http.Request) {
 	res, ok := h.resource(w, r)
@@ -266,7 +253,7 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	err := res.Update(r.Context(), id, values)
 	switch {
 	case err == nil:
-		h.log.Info("đã sửa dòng danh mục", "resource", res.Slug, "id", id)
+		h.log.Info("row updated", "resource", res.Slug, "id", id)
 		http.Redirect(w, r, "/catalog/"+res.Slug, http.StatusSeeOther)
 		return
 	case errors.Is(err, ErrNotFound):
@@ -285,8 +272,6 @@ func (h *Handler) update(w http.ResponseWriter, r *http.Request) {
 	h.renderFormError(w, r, vm, res, values, err, true)
 }
 
-// --- xoá -----------------------------------------------------------------------
-
 func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	res, ok := h.resource(w, r)
 	if !ok {
@@ -301,7 +286,7 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	err := res.Remove(r.Context(), id)
 	switch {
 	case err == nil:
-		h.log.Info("đã xoá dòng danh mục", "resource", res.Slug, "id", id)
+		h.log.Info("row deleted", "resource", res.Slug, "id", id)
 		http.Redirect(w, r, "/catalog/"+res.Slug, http.StatusSeeOther)
 		return
 	case errors.Is(err, ErrNotFound):
@@ -309,8 +294,8 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Xoá bị khoá ngoại chặn là chuyện thường (còn dữ liệu khác tham chiếu tới), nên trả về
-	// trang danh sách kèm thông báo đã dịch chứ không phải trang lỗi 500.
+	// A delete blocked by a foreign key is routine, so show the list with the translated reason
+	// rather than a 500 page.
 	msg := dberr.Delete(err)
 	if msg == nil {
 		vm := listVM{pageVM: page(res.Plural), Resource: res}
@@ -319,7 +304,7 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.log.Info("từ chối xoá dòng danh mục", "resource", res.Slug, "id", id, "lý do", msg.Text)
+	h.log.Info("delete blocked", "resource", res.Slug, "id", id, "reason", msg.Text)
 	vm := listVM{pageVM: page(res.Plural), Resource: res}
 	vm.Error = msg.Text
 	p, listErr := res.List(r.Context(), ListQuery{Page: 1, PerPage: perPage})
@@ -331,8 +316,6 @@ func (h *Handler) remove(w http.ResponseWriter, r *http.Request) {
 	vm.Page = p
 	h.renderer.Render(w, http.StatusConflict, "catalog_list.html", vm)
 }
-
-// --- dùng chung ----------------------------------------------------------------
 
 func (h *Handler) resource(w http.ResponseWriter, r *http.Request) (*Resource, bool) {
 	res, ok := h.bySlug[r.PathValue("res")]
@@ -357,8 +340,8 @@ func (h *Handler) formValues(w http.ResponseWriter, r *http.Request) (Values, bo
 	return v, true
 }
 
-// renderFormError trả lại form kèm đúng thứ vừa nhập và lỗi gắn vào từng ô. Lỗi không phải của
-// người dùng (mất kết nối, SQL sai...) thì vẫn là 500.
+// renderFormError shows the form again with the user's input and field errors. System errors
+// (lost connection, bad SQL) still give 500.
 func (h *Handler) renderFormError(w http.ResponseWriter, r *http.Request, vm formVM, res *Resource, values Values, err error, editing bool) {
 	bad := userError(res, err)
 	if bad == nil {
@@ -382,8 +365,8 @@ func (h *Handler) renderFormError(w http.ResponseWriter, r *http.Request, vm for
 	h.renderer.Render(w, http.StatusUnprocessableEntity, "catalog_form.html", vm)
 }
 
-// userError gom hai nguồn lỗi người dùng về một dạng: lỗi tự kiểm (Parser) và lỗi ràng buộc do
-// PostgreSQL trả về (internal/dberr dịch). Trả nil nếu đây là lỗi hệ thống.
+// userError merges the two kinds of user errors, Parser errors and constraint violations
+// translated by internal/dberr. It returns nil for system errors.
 func userError(res *Resource, err error) *InvalidInput {
 	var bad *InvalidInput
 	if errors.As(err, &bad) {
@@ -394,7 +377,7 @@ func userError(res *Resource, err error) *InvalidInput {
 		return nil
 	}
 	out := &InvalidInput{}
-	// Thông báo có tên cột và form có ô đó thì gắn vào ô; không thì hiện ở đầu trang.
+	// Attach the message to its field if the form has one, otherwise show it at the top.
 	if _, ok := res.FieldByName(msg.Field); ok && msg.Field != "" {
 		out.add(msg.Field, msg.Text)
 	} else {
@@ -403,7 +386,7 @@ func userError(res *Resource, err error) *InvalidInput {
 	return out
 }
 
-// relatedFor thay {id} trong đường dẫn màn hình quan hệ.
+// relatedFor fills {id} in the relation screen paths.
 func relatedFor(res *Resource, id string) []Related {
 	if len(res.Related) == 0 {
 		return nil

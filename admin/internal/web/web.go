@@ -1,15 +1,10 @@
-// Package web lo phần hiển thị: nạp template, render ra HTML, phục vụ file tĩnh.
-//
-// Tương đương Laravel: Blade (layout + @section) và thư mục public/. Khác ở hai chỗ:
-//   - template được nhúng thẳng vào file thực thi bằng go:embed, nên binary chạy một mình không cần
-//     kèm thư mục resources/;
-//   - mỗi trang được ghép sẵn với layout lúc khởi động, lỗi cú pháp template lộ ra ngay khi chạy
-//     chương trình chứ không phải lúc người dùng mở trang.
+// Package web renders HTML pages from embedded templates and serves the static files.
 package web
 
 import (
 	"bytes"
 	"embed"
+	"errors"
 	"fmt"
 	"html/template"
 	"io/fs"
@@ -38,7 +33,7 @@ var funcs = template.FuncMap{
 	"navclass":    navClass,
 }
 
-// navClass tô đậm mục đang xem trên thanh điều hướng. nav là tên mục của trang hiện tại.
+// navClass highlights the navigation item of the current page, whose item name is nav.
 func navClass(nav, want string) string {
 	if nav == want {
 		return "block rounded-md bg-slate-900 px-3 py-2 font-medium text-white"
@@ -46,8 +41,8 @@ func navClass(nav, want string) string {
 	return "block rounded-md px-3 py-2 text-slate-700 hover:bg-slate-100"
 }
 
-// StatusClass trả về class Tailwind cho nhãn trạng thái một run. Để ở đây vì cả trang tổng quan
-// lẫn trang chạy xếp lịch đều dùng; template gọi qua hàm statusclass.
+// StatusClass returns the Tailwind classes for a run status badge. It lives here because both
+// the dashboard and the runs pages show run statuses.
 func StatusClass(status string) string {
 	switch status {
 	case "DONE":
@@ -63,24 +58,24 @@ func StatusClass(status string) string {
 	}
 }
 
+// Renderer holds one parsed template set per page.
 type Renderer struct {
 	pages map[string]*template.Template
 }
 
-// NewRenderer ghép từng trang trong templates/pages với layout và các mảnh dùng chung trong
-// templates/partials. Trang nào hỏng thì báo lỗi ngay lúc khởi động (fail fast) thay vì để người
-// dùng gặp trang trắng.
+// NewRenderer parses every page in templates/pages together with the layout and the shared
+// blocks in templates/partials, so a broken template stops the server at startup instead of
+// showing up when someone opens the page.
 //
-// Mỗi trang là một bộ template riêng, nên hai trang được phép định nghĩa khối cùng tên
-// ("content"). Khối nào nhiều trang dùng lại thì đặt trong templates/partials: nó được nạp vào
-// mọi bộ, giống @include của Blade.
+// Each page gets its own template set, which lets every page define its own "content" block.
+// Blocks used by several pages go in templates/partials, which is loaded into every set.
 func NewRenderer() (*Renderer, error) {
 	paths, err := fs.Glob(files, "templates/pages/*.html")
 	if err != nil {
 		return nil, err
 	}
 	if len(paths) == 0 {
-		return nil, fmt.Errorf("không tìm thấy template nào trong templates/pages")
+		return nil, errors.New("no templates in templates/pages")
 	}
 	shared, err := fs.Glob(files, "templates/partials/*.html")
 	if err != nil {
@@ -99,8 +94,8 @@ func NewRenderer() (*Renderer, error) {
 	return &Renderer{pages: pages}, nil
 }
 
-// Render dựng HTML vào bộ đệm trước rồi mới ghi ra response: nếu template lỗi giữa chừng,
-// người dùng nhận trang lỗi đàng hoàng thay vì nửa trang HTML kèm status 200.
+// Render executes the page into a buffer before writing anything, so a template error halfway
+// through yields a proper error response instead of half a page with status 200.
 func (r *Renderer) Render(w http.ResponseWriter, status int, page string, data any) {
 	t, ok := r.pages[page]
 	if !ok {
@@ -117,8 +112,8 @@ func (r *Renderer) Render(w http.ResponseWriter, status int, page string, data a
 	_, _ = buf.WriteTo(w)
 }
 
-// RenderPartial render một khối {{define "..."}} riêng lẻ, dùng cho htmx khi chỉ cần thay một mảnh
-// của trang thay vì tải lại cả trang.
+// RenderPartial executes a single {{define}} block of a page, for htmx requests that replace
+// part of the page.
 func (r *Renderer) RenderPartial(w http.ResponseWriter, status int, page, block string, data any) {
 	t, ok := r.pages[page]
 	if !ok {
@@ -135,10 +130,10 @@ func (r *Renderer) RenderPartial(w http.ResponseWriter, status int, page, block 
 	_, _ = buf.WriteTo(w)
 }
 
-// IsHTMX cho biết request đến từ htmx (để trả mảnh thay vì cả trang).
+// IsHTMX reports whether the request was sent by htmx.
 func IsHTMX(r *http.Request) bool { return r.Header.Get("HX-Request") == "true" }
 
-// Static phục vụ CSS/JS nhúng trong binary tại /static/.
+// Static serves the embedded CSS and JavaScript under /static/.
 func Static() (http.Handler, error) {
 	sub, err := fs.Sub(files, "static")
 	if err != nil {

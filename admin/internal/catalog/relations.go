@@ -15,19 +15,6 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
-// Bốn màn hình quan hệ. Chúng **không** dùng khung Resource vì không phải CRUD một bảng phẳng:
-// mỗi cái sửa một bảng nối (hai hoặc ba cột khoá, không có id tự tăng để mà "sửa dòng"), và cái
-// người dùng thao tác là "thêm / bỏ một liên kết" chứ không phải "lưu một bản ghi".
-//
-// Đây đúng là chỗ khung chung phải dừng lại: nhồi chúng vào Resource thì Resource sẽ phải biết
-// khoá kép, biết form phụ, biết nhóm theo kỳ đào tạo... tức là khung gánh cả bốn ngoại lệ.
-//
-// Thứ tự ràng buộc mà bốn màn hình này nuôi:
-//   - môn giảng viên dạy được  -> H7 (miền giá trị gen giảng viên)
-//   - khung giờ bận / ưu tiên  -> H5 (cứng) và S5 (mềm)
-//   - chương trình đào tạo     -> nguồn sinh lớp-môn của học kỳ (mốc G5)
-//   - lớp-môn học thêm         -> H10 (không trùng lịch theo sinh viên)
-
 type relationStore interface {
 	ListLecturerSubjects(ctx context.Context, lecturerID int32) ([]store.ListLecturerSubjectsRow, error)
 	ListSubjectsNotTaughtBy(ctx context.Context, lecturerID int32) ([]store.ListSubjectsNotTaughtByRow, error)
@@ -50,6 +37,16 @@ type relationStore interface {
 	RemoveExtraEnrollment(ctx context.Context, arg store.RemoveExtraEnrollmentParams) (int64, error)
 }
 
+// relations serves the four relation screens. They deliberately do not use Resource: each edits a
+// join table with a composite key and no row ID, and the user adds or removes links rather than
+// saving records. Supporting them would teach Resource about composite keys, sub-forms and term
+// grouping, all for these four exceptions.
+//
+// The data they maintain feeds these constraints:
+//   - subjects a lecturer can teach: H7 (the lecturer gene's domain)
+//   - lecturer busy and preferred slots: H5 (hard) and S5 (soft)
+//   - curriculum: the source of a semester's sections
+//   - extra enrollments: H10 (no student double-booking)
 type relations struct {
 	store    Store
 	renderer *web.Renderer
@@ -74,17 +71,15 @@ func (x *relations) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /catalog/students/{id}/extras/remove", x.removeExtra)
 }
 
-// --- view model dùng chung cho bốn trang ---------------------------------------
-
-// item là một liên kết đang có, hiện thành một dòng kèm nút bỏ.
+// item is an existing link, shown as a row with a remove button.
 type item struct {
-	Key   string // giá trị gửi lên khi bỏ liên kết
-	Key2  string // khoá thứ hai, dùng cho chương trình đào tạo (kỳ đào tạo)
+	Key   string // value posted to remove the link
+	Key2  string // second key part; the term number for curriculum items
 	Title string
 	Note  string
 }
 
-// group là một nhóm liên kết (chương trình đào tạo nhóm theo kỳ đào tạo).
+// group is a set of links; curriculum items are grouped by term.
 type group struct {
 	Title string
 	Items []item
@@ -92,27 +87,27 @@ type group struct {
 
 type relationVM struct {
 	pageVM
-	// Owner là dòng "chủ" (giảng viên / ngành / sinh viên).
+	// Owner is the lecturer, major or student whose links are shown.
 	OwnerID    string
 	OwnerTitle string
-	OwnerBack  string // đường dẫn về form sửa dòng chủ
+	OwnerBack  string // edit page of the owner
 
 	Heading string
 	Intro   string
-	Base    string // đường dẫn của chính trang này
+	Base    string // path of this page
 
 	Groups  []group
-	Options []Option // danh sách để chọn thêm
+	Options []Option // choices for adding a link
 	AddNote string
-	Message string // thông báo lỗi do người dùng (không phải lỗi hệ thống)
-	// RemoveField là tên ô form mang khoá khi thêm / bỏ một liên kết ("subject_id",
-	// "section_id"). Nhờ nó mà hai trang khác bảng dùng chung được một template.
+	Message string // user error, not system error
+	// RemoveField names the form field carrying the key ("subject_id", "section_id"), which lets
+	// pages for different tables share one template.
 	RemoveField string
 
-	// Dành riêng cho hai trang có form nhiều ô.
+	// for the two pages whose forms have several fields
 	Slots    []slotRow
 	ShowSlot bool
-	Terms    []Option // kỳ đào tạo chọn được khi thêm vào chương trình đào tạo
+	Terms    []Option // terms offered when adding a curriculum item
 }
 
 type slotRow struct {
@@ -122,8 +117,6 @@ type slotRow struct {
 	Kind    string
 	Class   string
 }
-
-// --- môn giảng viên dạy được (H7) ----------------------------------------------
 
 func (x *relations) lecturerSubjects(w http.ResponseWriter, r *http.Request) {
 	id, lec, ok := x.lecturer(w, r)
@@ -197,7 +190,7 @@ func (x *relations) addLecturerSubject(w http.ResponseWriter, r *http.Request) {
 		x.fail(w, relationVM{pageVM: page("Môn dạy được")}, err)
 		return
 	}
-	x.log.Info("gán môn cho giảng viên", "lecturer_id", id, "subject_id", subjectID)
+	x.log.Info("lecturer subject added", "lecturer_id", id, "subject_id", subjectID)
 	http.Redirect(w, r, "/catalog/lecturers/"+id32(id)+"/subjects", http.StatusSeeOther)
 }
 
@@ -216,11 +209,9 @@ func (x *relations) removeLecturerSubject(w http.ResponseWriter, r *http.Request
 		x.fail(w, relationVM{pageVM: page("Môn dạy được")}, err)
 		return
 	}
-	x.log.Info("bỏ môn của giảng viên", "lecturer_id", id, "subject_id", subjectID)
+	x.log.Info("lecturer subject removed", "lecturer_id", id, "subject_id", subjectID)
 	http.Redirect(w, r, "/catalog/lecturers/"+id32(id)+"/subjects", http.StatusSeeOther)
 }
-
-// --- khung giờ bận (H5) / ưu tiên (S5) -----------------------------------------
 
 var weekdays = []Option{
 	{Value: "1", Label: "Thứ 2"},
@@ -319,7 +310,7 @@ func (x *relations) addLecturerSlot(w http.ResponseWriter, r *http.Request) {
 		x.fail(w, relationVM{pageVM: page("Khung giờ")}, err)
 		return
 	}
-	x.log.Info("thêm khung giờ giảng viên", "lecturer_id", id, "kind", arg.Kind)
+	x.log.Info("lecturer slot added", "lecturer_id", id, "kind", arg.Kind)
 	http.Redirect(w, r, "/catalog/lecturers/"+id32(id)+"/slots", http.StatusSeeOther)
 }
 
@@ -332,18 +323,16 @@ func (x *relations) removeLecturerSlot(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	// Kèm lecturer_id trong câu DELETE: id khung giờ của giảng viên khác thì không xoá được.
+	// The DELETE also matches lecturer_id, so a slot of another lecturer cannot be deleted here.
 	if _, err := x.store.DeleteLecturerSlot(r.Context(), store.DeleteLecturerSlotParams{
 		ID: slotID, LecturerID: id,
 	}); err != nil {
 		x.fail(w, relationVM{pageVM: page("Khung giờ")}, err)
 		return
 	}
-	x.log.Info("xoá khung giờ giảng viên", "lecturer_id", id, "slot_id", slotID)
+	x.log.Info("lecturer slot deleted", "lecturer_id", id, "slot_id", slotID)
 	http.Redirect(w, r, "/catalog/lecturers/"+id32(id)+"/slots", http.StatusSeeOther)
 }
-
-// --- chương trình đào tạo ------------------------------------------------------
 
 func (x *relations) curriculum(w http.ResponseWriter, r *http.Request) {
 	id, major, ok := x.major(w, r)
@@ -371,7 +360,7 @@ func (x *relations) renderCurriculum(w http.ResponseWriter, r *http.Request, id 
 		x.fail(w, vm, err)
 		return
 	}
-	// Nhóm theo kỳ đào tạo, giữ thứ tự tăng dần (câu SQL đã ORDER BY term_no).
+	// group by term; the query already orders by term_no
 	byTerm := map[int16][]item{}
 	var terms []int16
 	for _, it := range items {
@@ -397,7 +386,7 @@ func (x *relations) renderCurriculum(w http.ResponseWriter, r *http.Request, id 
 		x.fail(w, vm, err)
 		return
 	}
-	// Cho thêm vào kỳ kế tiếp để mở rộng chương trình.
+	// offer the next term too, so the curriculum can grow
 	for t := int32(1); t <= maxTerm+1; t++ {
 		vm.Terms = append(vm.Terms, Option{Value: strconv.Itoa(int(t)), Label: fmt.Sprintf("Kỳ %d", t)})
 	}
@@ -443,7 +432,7 @@ func (x *relations) addCurriculumItem(w http.ResponseWriter, r *http.Request) {
 		x.fail(w, relationVM{pageVM: page("Chương trình đào tạo")}, err)
 		return
 	}
-	x.log.Info("thêm môn vào chương trình đào tạo", "major_id", id, "term_no", termNo, "subject_id", subjectID)
+	x.log.Info("curriculum item added", "major_id", id, "term_no", termNo, "subject_id", subjectID)
 	http.Redirect(w, r, "/catalog/majors/"+id32(id)+"/curriculum", http.StatusSeeOther)
 }
 
@@ -467,11 +456,9 @@ func (x *relations) removeCurriculumItem(w http.ResponseWriter, r *http.Request)
 		x.fail(w, relationVM{pageVM: page("Chương trình đào tạo")}, err)
 		return
 	}
-	x.log.Info("bỏ môn khỏi chương trình đào tạo", "major_id", id, "term_no", termNo, "subject_id", subjectID)
+	x.log.Info("curriculum item removed", "major_id", id, "term_no", termNo, "subject_id", subjectID)
 	http.Redirect(w, r, "/catalog/majors/"+id32(id)+"/curriculum", http.StatusSeeOther)
 }
-
-// --- lớp-môn học thêm (H10) ----------------------------------------------------
 
 func (x *relations) extras(w http.ResponseWriter, r *http.Request) {
 	id, st, ok := x.student(w, r)
@@ -536,9 +523,9 @@ func (x *relations) addExtra(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Ba điều kiện dưới đây DB không CHECK được (phải so hai bảng), nên kiểm ở tầng ứng dụng
-	// đúng như ghi chú trong migration 000004. Không dựa vào việc ô chọn đã lọc sẵn: form cũ
-	// trong tab để lâu, hoặc request tự tạo, vẫn gửi được section_id bất kỳ.
+	// The database cannot CHECK these three rules because they span tables, so they are checked
+	// here, as migration 000004 notes. The filtered select box is no protection: a stale form or
+	// a hand-made request can send any section_id.
 	check, err := x.store.CheckExtraEnrollment(r.Context(), store.CheckExtraEnrollmentParams{
 		SectionID: sectionID, StudentID: id,
 	})
@@ -576,7 +563,7 @@ func (x *relations) addExtra(w http.ResponseWriter, r *http.Request) {
 		x.fail(w, relationVM{pageVM: page("Học thêm")}, err)
 		return
 	}
-	x.log.Info("thêm lớp-môn học thêm", "student_id", id, "section_id", sectionID)
+	x.log.Info("extra enrollment added", "student_id", id, "section_id", sectionID)
 	http.Redirect(w, r, "/catalog/students/"+id32(id)+"/extras", http.StatusSeeOther)
 }
 
@@ -595,13 +582,11 @@ func (x *relations) removeExtra(w http.ResponseWriter, r *http.Request) {
 		x.fail(w, relationVM{pageVM: page("Học thêm")}, err)
 		return
 	}
-	x.log.Info("bỏ lớp-môn học thêm", "student_id", id, "section_id", sectionID)
+	x.log.Info("extra enrollment removed", "student_id", id, "section_id", sectionID)
 	http.Redirect(w, r, "/catalog/students/"+id32(id)+"/extras", http.StatusSeeOther)
 }
 
-// --- dùng chung ----------------------------------------------------------------
-
-// lecturer / major / student đọc id trên URL rồi nạp dòng chủ; không có thì 404.
+// lecturer, major and student load the owner named by the URL id, answering 404 if it is missing.
 func (x *relations) lecturer(w http.ResponseWriter, r *http.Request) (int32, store.Lecturer, bool) {
 	id, err := parseID(r.PathValue("id"))
 	if err != nil {
@@ -644,7 +629,7 @@ func (x *relations) student(w http.ResponseWriter, r *http.Request) (int32, stor
 	return id, st, true
 }
 
-// postID đọc một id kiểu số từ form.
+// postID reads a numeric id from the form.
 func (x *relations) postID(w http.ResponseWriter, r *http.Request, name string) (int32, bool) {
 	if err := r.ParseForm(); err != nil {
 		http.Error(w, "không đọc được form", http.StatusBadRequest)
@@ -667,7 +652,7 @@ func (x *relations) notFoundOrFail(w http.ResponseWriter, r *http.Request, err e
 }
 
 func (x *relations) fail(w http.ResponseWriter, vm relationVM, err error) {
-	x.log.Error("lỗi trang quan hệ danh mục", "err", err)
+	x.log.Error("render relation page", "err", err)
 	vm.DBOnline, vm.Error = false, err.Error()
 	x.renderer.Render(w, http.StatusInternalServerError, "catalog_relation.html", vm)
 }

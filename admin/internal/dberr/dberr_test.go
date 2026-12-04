@@ -16,12 +16,12 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/testdb"
 )
 
-// Bài nghiệm thu của bảng dịch lỗi: mọi thông báo phải do **PostgreSQL thật** sinh ra, không phải
-// chuỗi tự nghĩ ra. Mỗi ca cố tình gây đúng một lỗi rồi đối chiếu tên ràng buộc DB trả về với khoá
-// trong bảng dịch. Migration đổi tên ràng buộc, hay một CHECK khác chen lên trước, là test đỏ ngay.
+// Every message in the table must be backed by an error that real PostgreSQL produces. Each probe
+// breaks exactly one constraint and checks the name the database reports against the table, so a
+// renamed constraint, or another CHECK firing first, fails the test.
 
-// probe là một ca thử: chạy setup (nếu có) rồi stmt, kỳ vọng stmt làm vỡ ràng buộc constraint.
-// del = true nghĩa là lỗi của một câu DELETE (bảng dịch có nghĩa khác cho cùng ràng buộc).
+// probe runs setup, then stmt, which must violate constraint. del marks a DELETE, whose message
+// differs from the save message of the same constraint.
 type probe struct {
 	constraint string
 	del        bool
@@ -29,18 +29,16 @@ type probe struct {
 	stmt       string
 }
 
-// Mã/tên tạm dùng trong setup. Các ca chạy trong transaction rồi rollback nên không để lại gì.
-const (
-	badID = 999999 // id chắc chắn không tồn tại
-)
+// badID matches no row in any table.
+const badID = 999999
 
 func probes() []probe {
-	// Vài câu setup dùng lại nhiều lần: tạo một run rỗng để treo kết quả lịch vào.
+	// an empty run to hang schedule rows on
 	newRun := `INSERT INTO schedule_runs (semester_id, input_snapshot)
 	           SELECT id, '{}'::jsonb FROM semesters ORDER BY id LIMIT 1`
 
 	return []probe{
-		// --- trùng mã: chép lại chính một dòng đang có ------------------------
+		// unique keys: copy an existing row
 		{constraint: "departments_code_key",
 			stmt: `INSERT INTO departments (code, name) SELECT code, 'x' FROM departments LIMIT 1`},
 		{constraint: "majors_code_key",
@@ -79,7 +77,7 @@ func probes() []probe {
 			stmt: `INSERT INTO course_sections (semester_id, class_id, subject_id)
 			       SELECT semester_id, class_id, subject_id FROM course_sections LIMIT 1`},
 
-		// --- khoá ngoại, hướng "lưu": trỏ tới một dòng không tồn tại ----------
+		// foreign keys on save: point at a missing row
 		{constraint: "subjects_department_id_fkey",
 			stmt: fmt.Sprintf(`INSERT INTO subjects (code, name, credits, room_type, department_id)
 			                   VALUES ('ZZ-SUB', 'x', 3, 'THEORY', %d)`, badID)},
@@ -123,10 +121,9 @@ func probes() []probe {
 			stmt: fmt.Sprintf(`INSERT INTO semester_classes (semester_id, class_id, term_no)
 			                   SELECT id, %d, 1 FROM semesters LIMIT 1`, badID)},
 
-		// --- khoá ngoại, hướng "xoá": dựng một dòng con rồi xoá dòng cha ------
-		// Dòng cha luôn là dòng mới tạo trong setup, để chỉ đúng một ràng buộc vỡ: xoá một dòng
-		// sẵn có trong seed thì nhiều khoá ngoại cùng chặn và PostgreSQL báo cái nào trước là
-		// không xác định.
+		// Foreign keys on delete: add a child row, then delete the parent. The parent is always
+		// created in setup; a seed row has children in several tables, and which foreign key
+		// PostgreSQL reports first is not defined.
 		{constraint: "subjects_department_id_fkey", del: true,
 			setup: []string{
 				`INSERT INTO departments (code, name) VALUES ('ZZ-DEP', 'x')`,
@@ -193,7 +190,7 @@ func probes() []probe {
 			},
 			stmt: `DELETE FROM subjects WHERE code = 'ZZ-SUB'`},
 
-		// Khoá ngoại từ bảng kết quả về danh mục: xoá phòng / giảng viên đang nằm trong lịch đã lưu.
+		// result tables referencing catalog rows: delete a room or lecturer used by a schedule
 		{constraint: "section_assignments_lecturer_id_fkey", del: true,
 			setup: []string{
 				`INSERT INTO lecturers (code, name, department_id) SELECT 'ZZ-LEC', 'x', id FROM departments LIMIT 1`,
@@ -207,8 +204,8 @@ func probes() []probe {
 			setup: []string{
 				`INSERT INTO lecturers (code, name, department_id) SELECT 'ZZ-LEC', 'x', id FROM departments LIMIT 1`,
 				newRun,
-				// start_date của học kỳ là Thứ 2 (CHECK semesters_start_monday_ck), nên dùng được
-				// cho calendar_sessions_weekday_ck.
+				// A semester starts on a Monday (semesters_start_monday_ck), which satisfies
+				// calendar_sessions_weekday_ck.
 				`INSERT INTO calendar_sessions (run_id, section_id, seq_no, date, start_period, length, lecturer_id)
 				 SELECT r.id, cs.id, 1, s.start_date, 1, 3, l.id
 				 FROM schedule_runs r, course_sections cs, semesters s, lecturers l
@@ -236,7 +233,7 @@ func probes() []probe {
 			},
 			stmt: `DELETE FROM rooms WHERE code = 'ZZ-ROOM'`},
 
-		// --- CHECK trên một dòng ---------------------------------------------
+		// CHECK constraints
 		{constraint: "rooms_capacity_check",
 			stmt: `INSERT INTO rooms (code, room_type, capacity) VALUES ('ZZ-ROOM', 'THEORY', 0)`},
 		{constraint: "lecturers_max_periods_per_week_check",
@@ -245,8 +242,8 @@ func probes() []probe {
 		{constraint: "curriculum_items_term_no_check",
 			stmt: `INSERT INTO curriculum_items (major_id, term_no, subject_id)
 			       SELECT m.id, 0, s.id FROM majors m, subjects s LIMIT 1`},
-		// Các ca credit_rules phải chọn số sao cho chỉ đúng một CHECK vỡ: PostgreSQL không bảo
-		// đảm thứ tự kiểm tra, nên số nào vỡ hai CHECK là ca thử không ổn định.
+		// Each credit_rules probe must break exactly one CHECK: PostgreSQL does not define the
+		// order it checks them in.
 		{constraint: "credit_rules_credits_check",
 			stmt: `INSERT INTO credit_rules (credits, periods_per_session, sessions_per_week) VALUES (6, 3, 2)`},
 		{constraint: "credit_rules_periods_per_session_check",
@@ -275,7 +272,7 @@ func probes() []probe {
 			stmt: `INSERT INTO lecturer_slots (lecturer_id, day, period_from, period_to, kind)
 			       SELECT id, 1, 5, 3, 'UNAVAILABLE' FROM lecturers LIMIT 1`},
 
-		// --- học kỳ (dùng từ G5) ---------------------------------------------
+		// semester tables
 		{constraint: "semester_classes_term_no_check",
 			stmt: `INSERT INTO semester_classes (semester_id, class_id, term_no)
 			       SELECT s.id, c.id, 0 FROM semesters s, student_classes c LIMIT 1`},
@@ -284,7 +281,7 @@ func probes() []probe {
 		{constraint: "semesters_exam_weeks_check",
 			stmt: `INSERT INTO semesters (name, start_date, end_date, exam_weeks) VALUES ('ZZ-SEM', '2026-01-05', '2027-01-04', -1)`},
 		{constraint: "semesters_start_monday_ck",
-			// 06/01/2026 là Thứ 3; khoảng ngày vẫn đủ dài để chỉ CHECK Thứ 2 vỡ.
+			// 2026-01-06 is a Tuesday; the range is long enough that only the Monday check fails.
 			stmt: `INSERT INTO semesters (name, start_date, end_date) VALUES ('ZZ-SEM', '2026-01-06', '2027-01-04')`},
 		{constraint: "semesters_length_ck",
 			stmt: `INSERT INTO semesters (name, start_date, end_date) VALUES ('ZZ-SEM', '2026-01-05', '2026-01-19')`},
@@ -296,49 +293,48 @@ func pool(t *testing.T) *pgxpool.Pool {
 	return testdb.Pool(t, testdb.SeedSmall)
 }
 
-// TestMoiThongBaoDoPostgresThatSinhRa chạy từng ca trong một transaction rồi rollback, nên không
-// để lại dấu vết trong database test.
-func TestMoiThongBaoDoPostgresThatSinhRa(t *testing.T) {
+// TestMessagesFromRealPostgres runs each probe in a transaction that is rolled back.
+func TestMessagesFromRealPostgres(t *testing.T) {
 	p := pool(t)
 	ctx := context.Background()
 
 	for _, pr := range probes() {
 		name := pr.constraint
 		if pr.del {
-			name += "/xoá"
+			name += "/delete"
 		}
 		t.Run(name, func(t *testing.T) {
 			save, del, ok := dberr.Rule(pr.constraint)
 			if !ok {
-				t.Fatalf("bảng dịch không có ràng buộc %s", pr.constraint)
+				t.Fatalf("no rule for %s", pr.constraint)
 			}
 			want := save
 			if pr.del {
 				want = del
 			}
 			if want == "" {
-				t.Fatalf("bảng dịch không có thông báo cho %s theo hướng del=%v", pr.constraint, pr.del)
+				t.Fatalf("no message for %s with del=%v", pr.constraint, pr.del)
 			}
 
 			err := inTx(ctx, p, func(tx pgx.Tx) error {
 				for i, s := range pr.setup {
 					if _, err := tx.Exec(ctx, s); err != nil {
-						return fmt.Errorf("setup câu %d: %w", i+1, err)
+						return fmt.Errorf("setup statement %d: %w", i+1, err)
 					}
 				}
 				_, err := tx.Exec(ctx, pr.stmt)
 				return err
 			})
 			if err == nil {
-				t.Fatalf("câu lệnh không gây lỗi, ca thử không còn kiểm được gì:\n%s", pr.stmt)
+				t.Fatalf("statement succeeded, so the probe tests nothing:\n%s", pr.stmt)
 			}
 
 			var pg *pgconn.PgError
 			if !errors.As(err, &pg) {
-				t.Fatalf("lỗi không phải của PostgreSQL: %v", err)
+				t.Fatalf("not a PostgreSQL error: %v", err)
 			}
 			if pg.ConstraintName != pr.constraint {
-				t.Fatalf("vỡ ràng buộc %s (%s) chứ không phải %s — sửa lại ca thử hoặc bảng dịch\nDETAIL: %s",
+				t.Fatalf("violated %s (%s) instead of %s; fix the probe or the table\nDETAIL: %s",
 					pg.ConstraintName, pg.Code, pr.constraint, pg.Detail)
 			}
 
@@ -349,22 +345,21 @@ func TestMoiThongBaoDoPostgresThatSinhRa(t *testing.T) {
 				got = dberr.Save(err)
 			}
 			if got == nil {
-				t.Fatalf("không dịch được lỗi %s", pr.constraint)
+				t.Fatalf("%s was not translated", pr.constraint)
 			}
 			if got.Text != want {
-				t.Fatalf("thông báo = %q, muốn %q", got.Text, want)
+				t.Fatalf("message = %q, want %q", got.Text, want)
 			}
-			// Lỗi lúc xoá là lỗi của cả bản ghi, không gắn vào ô nhập nào.
 			if pr.del && got.Field != "" {
-				t.Fatalf("lỗi khi xoá không nên gắn vào ô %q", got.Field)
+				t.Fatalf("delete error attached to field %q, want none", got.Field)
 			}
 		})
 	}
 }
 
-// TestBangDichKhongBoSotRangBuocNao: mọi ràng buộc trong bảng dịch phải có ca thử ở trên. Nếu
-// không thì thông báo đó chưa từng được PostgreSQL xác nhận, tức là chỉ do người viết nghĩ ra.
-func TestBangDichKhongBoSotRangBuocNao(t *testing.T) {
+// TestTableCoversEveryConstraint requires a probe for every rule, so no message goes unconfirmed
+// by PostgreSQL.
+func TestTableCoversEveryConstraint(t *testing.T) {
 	covered := map[string]bool{}
 	for _, pr := range probes() {
 		covered[key(pr.constraint, pr.del)] = true
@@ -374,26 +369,26 @@ func TestBangDichKhongBoSotRangBuocNao(t *testing.T) {
 	for _, name := range dberr.Known() {
 		save, del, _ := dberr.Rule(name)
 		if save != "" && !covered[key(name, false)] {
-			missing = append(missing, name+" (lưu)")
+			missing = append(missing, name+" (save)")
 		}
 		if del != "" && !covered[key(name, true)] {
-			missing = append(missing, name+" (xoá)")
+			missing = append(missing, name+" (delete)")
 		}
 	}
 	sort.Strings(missing)
 	if len(missing) > 0 {
-		t.Fatalf("thiếu ca thử cho:\n  %s", strings.Join(missing, "\n  "))
+		t.Fatalf("no probe for:\n  %s", strings.Join(missing, "\n  "))
 	}
 }
 
-// TestTenRangBuocDeuCoThatTrongDatabase bắt lỗi gõ sai tên mà không cần gây ra lỗi: so bảng dịch
-// với pg_constraint. Chạy nhanh và phủ cả những ràng buộc khó gây lỗi đúng một cái.
-func TestTenRangBuocDeuCoThatTrongDatabase(t *testing.T) {
+// TestConstraintNamesExistInDatabase catches misspelled names by comparing the table with
+// pg_constraint, without triggering anything.
+func TestConstraintNamesExistInDatabase(t *testing.T) {
 	p := pool(t)
 	rows, err := p.Query(context.Background(),
 		`SELECT conname FROM pg_constraint WHERE connamespace = 'public'::regnamespace`)
 	if err != nil {
-		t.Fatalf("đọc pg_constraint: %v", err)
+		t.Fatalf("query pg_constraint: %v", err)
 	}
 	defer rows.Close()
 
@@ -401,12 +396,12 @@ func TestTenRangBuocDeuCoThatTrongDatabase(t *testing.T) {
 	for rows.Next() {
 		var name string
 		if err := rows.Scan(&name); err != nil {
-			t.Fatalf("đọc tên ràng buộc: %v", err)
+			t.Fatalf("scan constraint name: %v", err)
 		}
 		real[name] = true
 	}
 	if err := rows.Err(); err != nil {
-		t.Fatalf("đọc pg_constraint: %v", err)
+		t.Fatalf("query pg_constraint: %v", err)
 	}
 
 	var ghost []string
@@ -417,36 +412,33 @@ func TestTenRangBuocDeuCoThatTrongDatabase(t *testing.T) {
 	}
 	sort.Strings(ghost)
 	if len(ghost) > 0 {
-		t.Fatalf("bảng dịch nhắc tới ràng buộc không có trong database:\n  %s", strings.Join(ghost, "\n  "))
+		t.Fatalf("rules for constraints the database does not have:\n  %s", strings.Join(ghost, "\n  "))
 	}
 }
 
-// TestLoiKhongPhaiCuaPostgresThiKhongDich: lỗi mạng, lỗi context... phải để nguyên cho bên gọi
-// coi là lỗi hệ thống, không được biến thành thông báo cho người dùng.
-func TestLoiKhongPhaiCuaPostgresThiKhongDich(t *testing.T) {
-	if m := dberr.Save(errors.New("mất kết nối")); m != nil {
-		t.Fatalf("không nên dịch lỗi thường, nhận %q", m.Text)
+// Network and context errors are system errors and must reach the caller untranslated.
+func TestNonPostgresErrorIsNotTranslated(t *testing.T) {
+	if m := dberr.Save(errors.New("connection lost")); m != nil {
+		t.Fatalf("plain error translated to %q", m.Text)
 	}
 	if m := dberr.Delete(context.DeadlineExceeded); m != nil {
-		t.Fatalf("không nên dịch lỗi context, nhận %q", m.Text)
+		t.Fatalf("context error translated to %q", m.Text)
 	}
 }
 
-// TestRangBuocLaBaoVeTheoMaSQLSTATE: ràng buộc chưa có trong bảng vẫn phải ra thông báo đọc được,
-// kèm tên ràng buộc để lần ra.
-func TestRangBuocLaBaoVeTheoMaSQLSTATE(t *testing.T) {
+func TestUnknownConstraintFallsBackToSQLState(t *testing.T) {
 	err := &pgconn.PgError{Code: "23505", ConstraintName: "bang_moi_code_key"}
 	m := dberr.Save(err)
 	if m == nil {
-		t.Fatal("phải có thông báo dự phòng")
+		t.Fatal("no fallback message")
 	}
 	if !strings.Contains(m.Text, "bang_moi_code_key") {
-		t.Fatalf("thông báo dự phòng phải nhắc tên ràng buộc, nhận %q", m.Text)
+		t.Fatalf("fallback %q does not name the constraint", m.Text)
 	}
 
 	notNull := &pgconn.PgError{Code: "23502", ColumnName: "name"}
 	if m := dberr.Save(notNull); m == nil || m.Field != "name" {
-		t.Fatalf("lỗi NOT NULL phải gắn vào cột, nhận %+v", m)
+		t.Fatalf("NOT NULL error %+v, want it attached to the column", m)
 	}
 }
 
@@ -457,7 +449,7 @@ func key(constraint string, del bool) string {
 	return constraint + "|save"
 }
 
-// inTx chạy fn trong một transaction rồi **luôn** rollback: ca thử không để lại gì trong database.
+// inTx runs fn in a transaction that is always rolled back.
 func inTx(ctx context.Context, p *pgxpool.Pool, fn func(pgx.Tx) error) error {
 	tx, err := p.Begin(ctx)
 	if err != nil {

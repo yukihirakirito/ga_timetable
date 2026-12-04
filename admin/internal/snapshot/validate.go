@@ -12,20 +12,20 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/contract"
 )
 
-// Bản Go của contracts/validate.py: JSON Schema cho cấu trúc, rồi kiểm tra chéo cho những ràng buộc
-// phải nhìn nhiều object cùng lúc. Hai bản phải báo cùng một tập lỗi trên cùng một snapshot;
-// Go chạy trước khi tạo job để người dùng thấy lỗi ngay, Python chạy lại khi worker nạp snapshot.
-
 const periodsPerCredit = 15
 
-// schemaID là $id khai báo trong chính file schema.
+// schemaID must equal the $id inside the schema file.
 const schemaID = "https://ga-timetable.local/contracts/input_snapshot.schema.json"
 
+// Validator is the Go twin of contracts/validate.py: the JSON Schema checks structure, then
+// semantic checks cover rules that span several objects. Both must report the same errors for the
+// same snapshot. Go runs it before creating a run so the user sees problems at once; the worker
+// runs the Python version again when it loads the snapshot.
 type Validator struct {
 	schema *jsonschema.Schema
 }
 
-// SchemaPath là đường dẫn tới hợp đồng dùng chung với Python; đọc lúc chạy, xem internal/contract.
+// SchemaPath returns the location of the schema shared with the solver.
 func SchemaPath(repoRoot string) string {
 	return filepath.Join(repoRoot, "contracts", "input_snapshot.schema.json")
 }
@@ -38,8 +38,8 @@ func NewValidator(schemaPath string) (*Validator, error) {
 	return &Validator{schema: schema}, nil
 }
 
-// Validate trả về danh sách lỗi; rỗng nghĩa là hợp lệ. Cấu trúc sai thì dừng luôn, không kiểm tra
-// chéo nữa (giống validate.py: kiểm tra chéo trên dữ liệu méo chỉ sinh lỗi rác).
+// Validate returns the problems found; none means valid. Structural errors stop it before the
+// semantic checks, which would only produce noise on malformed data (as in validate.py).
 func (v *Validator) Validate(s *Snapshot) []string {
 	if errs := v.schemaErrors(s); len(errs) > 0 {
 		return errs
@@ -59,7 +59,7 @@ func (v *Validator) schemaErrors(s *Snapshot) []string {
 	return contract.Errors("schema", v.schema.Validate(inst))
 }
 
-// SemanticErrors kiểm tra những ràng buộc JSON Schema không diễn đạt được.
+// SemanticErrors checks the rules JSON Schema cannot express.
 func SemanticErrors(s *Snapshot) []string {
 	var errs []string
 	errs = append(errs, semesterErrors(s)...)
@@ -105,7 +105,7 @@ func SemanticErrors(s *Snapshot) []string {
 		}
 	}
 
-	// Môn nào có giảng viên dạy được
+	// subjects that at least one lecturer can teach
 	taught := map[int]bool{}
 	for _, lec := range s.Lecturers {
 		for _, sid := range lec.SubjectIDs {
@@ -154,7 +154,7 @@ func SemanticErrors(s *Snapshot) []string {
 				tag, weeks, s.Semester.StudyWeeks))
 		}
 
-		// Thiếu giảng viên hoặc phòng thì bài toán vô nghiệm ngay, không cần chạy GA
+		// Without a lecturer or a room the problem has no solution, whatever the GA does.
 		if !taught[sub.ID] {
 			errs = append(errs, fmt.Sprintf("%s: không giảng viên nào dạy được môn %s", tag, sub.Code))
 		}
@@ -203,11 +203,12 @@ func semesterErrors(s *Snapshot) []string {
 	return errs
 }
 
-// studentGroupErrors: nhóm sinh viên học thêm (H10) và sĩ số lớp-môn = sĩ số lớp + số SV học thêm.
+// studentGroupErrors checks the student groups (H10) and that every section size equals the class
+// size plus the students taking it as an extra.
 func studentGroupErrors(s *Snapshot, classes map[int]Class, sections map[int]Section) []string {
 	var errs []string
 
-	ownSubjects := map[int]map[int]bool{} // lớp -> tập môn lớp đang học
+	ownSubjects := map[int]map[int]bool{} // class -> subjects the class takes
 	for _, sec := range s.Sections {
 		if ownSubjects[sec.ClassID] == nil {
 			ownSubjects[sec.ClassID] = map[int]bool{}
@@ -215,10 +216,10 @@ func studentGroupErrors(s *Snapshot, classes map[int]Class, sections map[int]Sec
 		ownSubjects[sec.ClassID][sec.SubjectID] = true
 	}
 
-	extraStudents := map[int]int{} // lớp-môn -> số SV học thêm
-	withExtras := map[int]int{}    // lớp -> số SV có học thêm
-	seen := map[string]bool{}      // (lớp, tập lớp-môn học thêm) đã gặp
-	classOrder := make([]int, 0)   // giữ thứ tự để thông báo lỗi ổn định
+	extraStudents := map[int]int{} // section -> students taking it as an extra
+	withExtras := map[int]int{}    // class -> students with extras
+	seen := map[string]bool{}      // (class, extra sections) pairs seen so far
+	classOrder := make([]int, 0)   // keeps error messages in a stable order
 
 	for i, g := range s.StudentGroups {
 		tag := fmt.Sprintf("student_group %d (lớp %d)", i, g.ClassID)

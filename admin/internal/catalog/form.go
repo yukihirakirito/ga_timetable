@@ -6,26 +6,26 @@ import (
 	"strconv"
 )
 
-// Option là một dòng trong ô chọn.
+// Option is one choice of a select field.
 type Option struct {
 	Value string
 	Label string
 }
 
-// FormField là một ô nhập đã sẵn sàng cho template: mô tả + giá trị đang có + lỗi của riêng nó.
+// FormField is a Field with its current value and error, ready for the template.
 type FormField struct {
 	Field
 	Value   string
 	Options []Option
 	Error   string
-	// Locked: ô FixedOnCreate khi đang sửa - hiện giá trị nhưng không cho đổi.
+	// Locked is set on FixedOnCreate fields when editing: shown, not editable.
 	Locked bool
 }
 
-// options nạp danh sách cho ô chọn. Tên bộ (Field.Options) được khai trong resources.go.
+// optionsFor loads the option list a select field names in Field.Options.
 //
-// Nạp mỗi lần mở form chứ không cache: danh mục vừa thêm một khoa thì form môn học phải thấy ngay,
-// và các bảng này đều nhỏ (lớp nhiều nhất cũng chỉ 76 dòng ở bộ large).
+// Lists are loaded on every form rather than cached, so a department added a moment ago shows up
+// in the subject form. The tables are small: at most 76 classes in the large seed.
 func optionsFor(ctx context.Context, s Store, name string) ([]Option, error) {
 	switch name {
 	case "departments":
@@ -79,10 +79,10 @@ func optionsFor(ctx context.Context, s Store, name string) ([]Option, error) {
 		}
 		return out, nil
 	}
-	return nil, fmt.Errorf("không có bộ danh sách chọn %q", name)
+	return nil, fmt.Errorf("unknown option list %q", name)
 }
 
-// buildForm ghép mô tả ô nhập với giá trị và lỗi. editing = true là đang sửa một dòng có sẵn.
+// buildForm pairs the fields with values and errors. editing is true for an existing row.
 func buildForm(ctx context.Context, s Store, res *Resource, v Values, fieldErrors map[string]string, editing bool) ([]FormField, error) {
 	out := make([]FormField, 0, len(res.Fields))
 	for _, f := range res.Fields {
@@ -95,7 +95,7 @@ func buildForm(ctx context.Context, s Store, res *Resource, v Values, fieldError
 		if f.Kind == KindSelect {
 			opts, err := optionsFor(ctx, s, f.Options)
 			if err != nil {
-				return nil, err
+				return nil, fmt.Errorf("options %s: %w", f.Options, err)
 			}
 			ff.Options = opts
 		}

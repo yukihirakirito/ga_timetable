@@ -6,8 +6,8 @@ import (
 	"time"
 )
 
-// Cột nullable trong DB được sqlc trả về dưới dạng con trỏ; đổi sang chuỗi hiển thị ở đây để
-// template không phải xử lý nil (giống internal/dashboard).
+// sqlc returns nullable columns as pointers. These helpers turn them into display strings so
+// templates never deal with nil.
 
 func formatFloat(v *float64) string {
 	if v == nil {
@@ -37,7 +37,7 @@ func derefString(v *string) string {
 	return *v
 }
 
-// duration là thời gian run đã chạy: đã xong thì finished - started, đang chạy thì now - started.
+// duration is finished - started for a finished run and now - started for a running one.
 func duration(status string, started, finished *time.Time, now time.Time) string {
 	if started == nil {
 		return "—"
@@ -63,7 +63,7 @@ func humanDuration(d time.Duration) string {
 	return fmt.Sprintf("%d phút %d s", s/60, s%60)
 }
 
-// generationsOf đọc ga.generations trong params để biết trục x của biểu đồ dài bao nhiêu.
+// generationsOf reads ga.generations from params; it sets the length of the chart's x axis.
 func generationsOf(values map[string]string) int {
 	n, err := strconv.Atoi(values["ga.generations"])
 	if err != nil {

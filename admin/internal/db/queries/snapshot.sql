@@ -1,5 +1,5 @@
--- Các truy vấn dựng input_snapshot 2.0 (xem contracts/README.md).
--- Snapshot chỉ chứa thứ liên quan tới một học kỳ, và Go tính sẵn mọi giá trị suy ra từ tín chỉ.
+-- Queries that build input_snapshot 2.0 (see contracts/README.md). A snapshot holds only what
+-- concerns one semester, and every value derived from credits is computed here.
 
 -- name: GetSemester :one
 SELECT id, name, start_date, end_date, study_weeks, exam_weeks
@@ -17,7 +17,7 @@ SELECT id, code, room_type, capacity
 FROM rooms
 ORDER BY id;
 
--- Chỉ môn có lớp-môn trong học kỳ này.
+-- Only subjects with sections in this semester.
 -- name: ListSnapshotSubjects :many
 SELECT DISTINCT s.id, s.code, s.credits, s.room_type
 FROM subjects s
@@ -25,7 +25,8 @@ FROM subjects s
 WHERE cs.semester_id = $1
 ORDER BY s.id;
 
--- Giảng viên dạy được ít nhất một môn có lớp-môn trong học kỳ; subject_ids lọc theo đúng các môn đó.
+-- Lecturers who can teach at least one subject with sections this semester; subject_ids keeps
+-- only those subjects.
 -- name: ListSnapshotLecturers :many
 SELECT l.id,
        l.code,
@@ -45,7 +46,7 @@ WHERE ls.lecturer_id IN (SELECT lsub.lecturer_id
                          WHERE lsub.subject_id IN (SELECT subject_id FROM course_sections WHERE semester_id = $1))
 ORDER BY ls.lecturer_id, ls.day, ls.period_from;
 
--- Sĩ số lớp đếm từ bảng students (cột student_classes.size đã bỏ ở migration 000004).
+-- Class size is counted from students (migration 000004 dropped student_classes.size).
 -- name: ListSnapshotClasses :many
 SELECT sc.id, sc.code, semc.term_no, count(st.id)::int AS size
 FROM semester_classes semc
@@ -55,10 +56,10 @@ WHERE semc.semester_id = $1
 GROUP BY sc.id, sc.code, semc.term_no
 ORDER BY sc.id;
 
--- Giá trị suy ra từ tín chỉ nằm ở đúng một chỗ (SQL này), Python không tính lại:
---   total_periods  = 15 x TC
---   total_sessions = ceil(total_periods / periods_per_session)  -- chia nguyên nên cộng bù trước khi chia
---   size           = sĩ số lớp + số sinh viên học thêm lớp-môn này
+-- The values derived from credits live here and nowhere else; the solver does not recompute them:
+--   total_periods  = 15 x credits
+--   total_sessions = ceil(total_periods / periods_per_session), in integer arithmetic
+--   size           = class size + students taking this section as an extra
 -- name: ListSnapshotSections :many
 SELECT cs.id,
        cs.class_id,
@@ -78,8 +79,8 @@ FROM course_sections cs
 WHERE cs.semester_id = $1
 ORDER BY cs.id;
 
--- Gom sinh viên có học thêm thành nhóm: cùng lớp, cùng tập lớp-môn học thêm thì là một nhóm.
--- Snapshot không chứa từng sinh viên, chỉ chứa số lượng mỗi nhóm.
+-- Students with the same class and the same extra sections form one group. The snapshot holds
+-- group sizes, not individual students.
 -- name: ListStudentGroups :many
 WITH per_student AS (SELECT st.class_id,
                             array_agg(ee.section_id ORDER BY ee.section_id)::int[] AS extras

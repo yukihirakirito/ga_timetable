@@ -9,8 +9,7 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db/store"
 )
 
-// fakeStore thay cho database trong test đơn vị: vì Store là interface nhỏ khai báo ngay trong
-// package này, chỉ cần cài đúng 3 phương thức.
+// fakeStore stands in for the database in unit tests.
 type fakeStore struct {
 	counts    store.DashboardCountsRow
 	semesters []store.Semester
@@ -36,7 +35,7 @@ func (f fakeStore) ListRecentRuns(_ context.Context, limit int32) ([]store.ListR
 	return f.runs, nil
 }
 
-func TestOverviewDungSoLieuVaThuTuThe(t *testing.T) {
+func TestOverviewCards(t *testing.T) {
 	s := NewService(fakeStore{counts: store.DashboardCountsRow{
 		Semesters: 1, Classes: 11, Sections: 64, Lecturers: 23, Rooms: 8, Students: 350, Runs: 2,
 	}})
@@ -46,7 +45,7 @@ func TestOverviewDungSoLieuVaThuTuThe(t *testing.T) {
 		t.Fatalf("Overview: %v", err)
 	}
 	if len(out.Cards) != 7 {
-		t.Fatalf("có %d ô số liệu, muốn 7", len(out.Cards))
+		t.Fatalf("got %d cards, want 7", len(out.Cards))
 	}
 	want := []struct {
 		label string
@@ -54,15 +53,15 @@ func TestOverviewDungSoLieuVaThuTuThe(t *testing.T) {
 	}{{"Học kỳ", 1}, {"Lớp", 11}, {"Lớp-môn", 64}, {"Giảng viên", 23}, {"Phòng", 8}, {"Sinh viên", 350}, {"Lần chạy", 2}}
 	for i, w := range want {
 		if out.Cards[i].Label != w.label || out.Cards[i].Value != w.value {
-			t.Errorf("ô %d = %q/%d, muốn %q/%d", i, out.Cards[i].Label, out.Cards[i].Value, w.label, w.value)
+			t.Errorf("card %d = %q/%d, want %q/%d", i, out.Cards[i].Label, out.Cards[i].Value, w.label, w.value)
 		}
 	}
 }
 
-func TestOverviewDoiCotNullThanhGachNgang(t *testing.T) {
+func TestOverviewShowsNullAsDash(t *testing.T) {
 	now := time.Now()
 	s := NewService(fakeStore{runs: []store.ListRecentRunsRow{
-		{ID: 7, Status: "PENDING", CreatedAt: now}, // chưa chạy: fitness, finished_at đều NULL
+		{ID: 7, Status: "PENDING", CreatedAt: now}, // not started: fitness and finished_at are NULL
 		{ID: 8, Status: "DONE", CreatedAt: now, BestFitness: ptr(1198.1), HardViolations: ptr(int32(0))},
 	}})
 
@@ -71,20 +70,20 @@ func TestOverviewDoiCotNullThanhGachNgang(t *testing.T) {
 		t.Fatalf("Overview: %v", err)
 	}
 	if out.Runs[0].Fitness != "—" || out.Runs[0].HardViolations != "—" {
-		t.Errorf("run PENDING: fitness=%q cứng=%q, muốn đều là —", out.Runs[0].Fitness, out.Runs[0].HardViolations)
+		t.Errorf("PENDING run: fitness=%q hard=%q, want both —", out.Runs[0].Fitness, out.Runs[0].HardViolations)
 	}
 	if !out.Runs[0].FinishedAt.IsZero() {
-		t.Error("run PENDING phải có FinishedAt rỗng")
+		t.Error("PENDING run has a FinishedAt")
 	}
 	if out.Runs[1].Fitness != "1198.1" || out.Runs[1].HardViolations != "0" {
-		t.Errorf("run DONE: fitness=%q cứng=%q", out.Runs[1].Fitness, out.Runs[1].HardViolations)
+		t.Errorf("DONE run: fitness=%q hard=%q", out.Runs[1].Fitness, out.Runs[1].HardViolations)
 	}
 }
 
-func TestOverviewTraLoiKhiStoreLoi(t *testing.T) {
-	s := NewService(fakeStore{err: errors.New("mất kết nối")})
+func TestOverviewStoreError(t *testing.T) {
+	s := NewService(fakeStore{err: errors.New("connection lost")})
 	if _, err := s.Overview(context.Background()); err == nil {
-		t.Fatal("muốn có lỗi khi store lỗi")
+		t.Fatal("want an error when the store fails")
 	}
 }
 

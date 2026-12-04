@@ -1,16 +1,17 @@
-// Package dberr đổi lỗi của PostgreSQL thành thông báo tiếng Việt gắn được vào ô nhập trên form.
+// Package dberr turns PostgreSQL constraint errors into Vietnamese messages that can be attached
+// to form fields.
 //
-// Tương đương chỗ Laravel bắt QueryException rồi đọc $e->errorInfo[0], nhưng khác hai điểm:
+// Errors are looked up by constraint name, never by message text: PostgreSQL localizes its
+// messages through lc_messages, while constraint names are fixed by the migrations.
 //
-//   - tra theo **tên ràng buộc** (`PgError.ConstraintName`) chứ không dò chuỗi thông báo của
-//     PostgreSQL: thông báo đổi theo lc_messages, tên ràng buộc thì do migration quyết định;
-//   - **hướng** của lỗi khoá ngoại do bên gọi cho biết (Save hay Delete) chứ không suy từ nội dung
-//     lỗi. Cùng một ràng buộc subjects_department_id_fkey có hai nghĩa trái nhau: lúc lưu là "khoa
-//     không tồn tại", lúc xoá là "còn môn học thuộc khoa này".
+// The caller says whether it was saving or deleting, because a foreign key means opposite things
+// in the two directions. subjects_department_id_fkey on save means the department does not exist;
+// on delete it means the department still has subjects. The error alone cannot tell them apart:
+// on delete PostgreSQL reports the child table.
 //
-// Tên ràng buộc nào chưa có trong bảng thì trả về thông báo chung chung kèm tên đó, để còn lần ra
-// được. Test trong package này cố tình gây **từng** lỗi trên PostgreSQL thật rồi đối chiếu, nên
-// migration đổi tên ràng buộc là test đỏ ngay chứ không âm thầm rơi về thông báo chung.
+// A constraint missing from the table falls back to a generic message by SQLSTATE that names the
+// constraint. The tests trigger every constraint on a real database, so a migration that renames
+// one fails the tests instead of silently falling back.
 package dberr
 
 import (
@@ -20,8 +21,8 @@ import (
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
-// Message là lỗi đã dịch. Field là tên ô nhập trên form (trùng tên cột), rỗng nghĩa là lỗi của cả
-// bản ghi chứ không của riêng ô nào.
+// Message is a translated error. Field is the form field it belongs to (the column name); empty
+// means it concerns the whole record.
 type Message struct {
 	Field string
 	Text  string
@@ -29,19 +30,19 @@ type Message struct {
 
 func (m *Message) Error() string { return m.Text }
 
-// rule là cách dịch một ràng buộc. save và del là hai nghĩa của cùng một ràng buộc theo hướng
-// thao tác; ràng buộc nào chỉ có một hướng thì bỏ trống hướng kia.
+// rule translates one constraint. save and del are its meanings when saving and when deleting;
+// a constraint that can only fail one way leaves the other empty.
 type rule struct {
 	field string
 	save  string
 	del   string
 }
 
-// Save dịch lỗi của INSERT/UPDATE. Trả nil nếu err không phải lỗi PostgreSQL mà ta nhận ra được
-// (bên gọi cứ coi như lỗi hệ thống).
+// Save translates an error from INSERT or UPDATE. It returns nil for errors it does not
+// recognize, which the caller should treat as system errors.
 func Save(err error) *Message { return translate(err, false) }
 
-// Delete dịch lỗi của DELETE. Tách khỏi Save vì lỗi khoá ngoại lúc xoá có nghĩa ngược lại.
+// Delete translates an error from DELETE.
 func Delete(err error) *Message { return translate(err, true) }
 
 func translate(err error, del bool) *Message {
@@ -58,17 +59,16 @@ func translate(err error, del bool) *Message {
 		if text != "" {
 			field := r.field
 			if del {
-				// Lỗi lúc xoá không thuộc ô nhập nào: nó là lỗi của cả bản ghi.
+				// a failed delete concerns the record, not a field
 				field = ""
 			}
 			return &Message{Field: field, Text: text}
 		}
 	}
 
-	// Chưa có trong bảng: dịch theo mã SQLSTATE để người dùng vẫn đọc được, kèm tên ràng buộc
-	// cho người sửa code lần ra.
+	// Not in the table: fall back to the SQLSTATE, naming the constraint so it can be traced.
 	switch pg.Code {
-	case "23502": // not_null_violation - ô bắt buộc bị bỏ trống
+	case "23502": // not_null_violation
 		return &Message{Field: pg.ColumnName, Text: "Ô này không được để trống"}
 	case "23505": // unique_violation
 		return &Message{Text: with("Giá trị này đã tồn tại", pg.ConstraintName)}
@@ -79,7 +79,7 @@ func translate(err error, del bool) *Message {
 		return &Message{Text: with("Giá trị tham chiếu tới một dòng không tồn tại", pg.ConstraintName)}
 	case "23514": // check_violation
 		return &Message{Text: with("Dữ liệu không thoả điều kiện của bảng", pg.ConstraintName)}
-	case "22P02", "22003": // sai định dạng số / vượt khoảng kiểu số
+	case "22P02", "22003": // invalid_text_representation, numeric_value_out_of_range
 		return &Message{Text: "Giá trị nhập không phải số hợp lệ"}
 	}
 	return nil
@@ -92,13 +92,13 @@ func with(text, constraint string) string {
 	return fmt.Sprintf("%s (ràng buộc %s)", text, constraint)
 }
 
-// rules: bảng dịch, khoá là tên ràng buộc trong db/migrations.
+// rules is keyed by the constraint names in db/migrations.
 //
-// PostgreSQL tự đặt tên cho ràng buộc không khai báo CONSTRAINT: khoá chính `<bảng>_pkey`,
-// UNIQUE `<bảng>_<cột>_key`, khoá ngoại `<bảng>_<cột>_fkey`, CHECK trên một cột
-// `<bảng>_<cột>_check`. Những tên tự đặt đó cũng ổn định như tên mình khai báo.
+// Constraints declared without a name get one from PostgreSQL: <table>_pkey, <table>_<column>_key
+// for UNIQUE, <table>_<column>_fkey, and <table>_<column>_check for a single-column CHECK. Those
+// generated names are as stable as explicit ones.
 var rules = map[string]rule{
-	// --- trùng mã (UNIQUE / khoá chính) ----------------------------------------
+	// unique keys and primary keys
 	"departments_code_key":     {field: "code", save: "Mã khoa này đã có"},
 	"majors_code_key":          {field: "code", save: "Mã ngành này đã có"},
 	"subjects_code_key":        {field: "code", save: "Mã môn này đã có"},
@@ -113,7 +113,7 @@ var rules = map[string]rule{
 	"extra_enrollments_pkey":   {field: "section_id", save: "Sinh viên này đã học thêm lớp-môn đó"},
 	"semesters_name_key":       {field: "name", save: "Tên học kỳ này đã có"},
 
-	// --- khoá ngoại: lưu thì "không tồn tại", xoá thì "còn bị dùng" -------------
+	// foreign keys: "does not exist" on save, "still in use" on delete
 	"subjects_department_id_fkey": {
 		field: "department_id",
 		save:  "Khoa không tồn tại",
@@ -149,9 +149,9 @@ var rules = map[string]rule{
 		save:  "Lớp không tồn tại",
 		del:   "Không xoá được lớp này: còn sinh viên trong lớp",
 	},
-	// lecturer_subjects, lecturer_slots, curriculum_items, extra_enrollments đều ON DELETE CASCADE,
-	// nên hướng xoá không sinh lỗi: xoá giảng viên/môn là mất luôn các dòng đó. Việc cảnh báo
-	// "xoá cái này kéo theo n dòng khác" là của trang xác nhận xoá, không phải của bảng dịch lỗi.
+	// lecturer_subjects, lecturer_slots, curriculum_items and extra_enrollments are ON DELETE
+	// CASCADE, so deleting the parent never fails on them. Warning about the cascade is the job of
+	// the delete confirmation page.
 	"lecturer_subjects_lecturer_id_fkey": {field: "lecturer_id", save: "Giảng viên không tồn tại"},
 	"lecturer_subjects_subject_id_fkey":  {field: "subject_id", save: "Môn học không tồn tại"},
 	"lecturer_slots_lecturer_id_fkey":    {field: "lecturer_id", save: "Giảng viên không tồn tại"},
@@ -174,10 +174,9 @@ var rules = map[string]rule{
 		del:   "Không xoá được lớp này: lớp còn được xếp vào một học kỳ",
 	},
 
-	// Khoá ngoại từ bảng kết quả về danh mục: xoá phòng / giảng viên đang nằm trong một lịch
-	// đã lưu thì bị chặn. Đây là lỗi dễ gây hoang mang nhất nên nói rõ cách xử lý.
-	// template_sessions không có cột lecturer_id: tuần mẫu chỉ giữ phòng, giảng viên nằm ở
-	// section_assignments (một lớp-môn một giảng viên cho cả kỳ).
+	// Result tables block deleting a room or lecturer used by a stored schedule. This is the most
+	// confusing error for users, so the message says what to do. template_sessions has no
+	// lecturer_id: the lecturer of a section lives in section_assignments.
 	"section_assignments_lecturer_id_fkey": {
 		del: "Không xoá được giảng viên này: còn lịch đã xếp phân công cho giảng viên (xoá lần chạy đó trước)",
 	},
@@ -191,7 +190,7 @@ var rules = map[string]rule{
 		del: "Không xoá được phòng này: còn lịch đã xếp dùng phòng (xoá lần chạy đó trước)",
 	},
 
-	// --- CHECK: điều kiện trên một dòng ----------------------------------------
+	// CHECK constraints
 	"rooms_capacity_check":                 {field: "capacity", save: "Sức chứa phải lớn hơn 0"},
 	"lecturers_max_periods_per_week_check": {field: "max_periods_per_week", save: "Tải tối đa phải từ 1 đến 72 tiết mỗi tuần"},
 	"curriculum_items_term_no_check":       {field: "term_no", save: "Kỳ đào tạo phải từ 1 trở lên"},
@@ -225,7 +224,7 @@ var rules = map[string]rule{
 		save:  "Tiết kết thúc phải lớn hơn hoặc bằng tiết bắt đầu",
 	},
 
-	// --- học kỳ: dùng từ mốc G5, để sẵn ở đây cho bảng dịch đủ theo bảng -------
+	// semester tables, listed now so the table covers every constraint
 	"semester_classes_pkey":  {field: "class_id", save: "Lớp này đã nằm trong học kỳ"},
 	"semester_holidays_pkey": {field: "date", save: "Ngày lễ này đã có trong học kỳ"},
 	"course_sections_uq":     {field: "subject_id", save: "Lớp này đã có lớp-môn của môn đó"},
@@ -245,7 +244,7 @@ var rules = map[string]rule{
 	},
 }
 
-// Known cho test biết bảng dịch có những ràng buộc nào.
+// Known lists the constraints in the table. Tests use it to check coverage.
 func Known() []string {
 	out := make([]string, 0, len(rules))
 	for name := range rules {
@@ -254,7 +253,7 @@ func Known() []string {
 	return out
 }
 
-// Rule trả về hai thông báo của một ràng buộc, cho test đối chiếu.
+// Rule returns the two messages of a constraint, for tests.
 func Rule(constraint string) (save, del string, ok bool) {
 	r, ok := rules[constraint]
 	return r.save, r.del, ok

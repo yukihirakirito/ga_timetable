@@ -29,7 +29,7 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
   `docs/learn-go.md`), **không** viết vào file `.go`.
 - Code Go theo [docs/go-style.md](docs/go-style.md): comment và lỗi nội bộ **tiếng Anh**, chữ người dùng thấy
   tiếng Việt; comment giải thích vì sao, không kể lại code; không vạch chia phần, không nhắc mốc G/M trong code.
-  Code cũ chưa theo hết, sẽ dọn trong một lần riêng: đừng sửa lẻ tẻ khi đang làm việc khác.
+  Tên hàm test cũng tiếng Anh (`TestCreateRunRejectsBadParams`). Toàn bộ `admin/` đã theo quy tắc này.
 - **Git:** repo cá nhân `git@github.com:yukihirakirito/ga_timetable.git`. Chỉ commit/push khi được yêu cầu.
   Phải dùng tài khoản cá nhân (`yukihirakirito`), **không bao giờ** dùng tài khoản công ty `mor-dont`.
   Mỗi máy cần đặt riêng cho repo này `user.name`/`user.email` cá nhân và `core.sshCommand` trỏ tới SSH key cá nhân.

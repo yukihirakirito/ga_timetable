@@ -13,29 +13,29 @@ import (
 )
 
 const (
-	// Nhịp đọc run_progress. Worker ghi mỗi thế hệ, nên một giây là đủ mượt mà vẫn rẻ.
+	// The worker writes a row per generation; polling once a second looks smooth and stays cheap.
 	progressInterval = time.Second
-	// Đóng kết nối sau một lúc để không giữ mãi goroutine + kết nối DB nếu người dùng để tab
-	// mở rồi quên; EventSource của trình duyệt tự nối lại và nhận tiếp từ thế hệ cuối.
+	// Close the stream after a while so a forgotten tab does not hold a goroutine and a database
+	// connection forever. EventSource reconnects by itself and resumes from the last generation.
 	progressMaxAge = 30 * time.Minute
 )
 
-// sseMessage là một thông điệp gửi xuống trang tiến độ. Chỉ chứa số và chuỗi hiển thị sẵn, không
-// chứa HTML: không dùng htmx SSE extension vì phần động ở đây là biểu đồ, xem docs/decisions.md §8.
+// sseMessage carries numbers and preformatted strings, not HTML: the live part of the page is a
+// chart, so it uses a plain EventSource rather than the htmx SSE extension (docs/decisions.md §8).
 type sseMessage struct {
 	Progress
 	StatusClass string `json:"status_class"`
 }
 
-// progress đẩy tiến độ của một run bằng Server-Sent Events: mỗi giây đọc trạng thái run và các
-// thế hệ mới hơn thế hệ đã gửi (không dùng LISTEN/NOTIFY). Run đã kết thúc thì gửi một lần
-// rồi đóng, nên trang xem lại lịch cũ cũng dùng đúng đường này để nạp đường hội tụ.
+// progress streams a run's progress as server-sent events, polling the run state and new
+// generations every second (no LISTEN/NOTIFY). A finished run gets one event and the stream
+// closes, so pages of old runs load their convergence curve the same way.
 func (h *Handler) progress(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.runID(w, r)
 	if !ok {
 		return
 	}
-	// from: thế hệ client đã có, để tải lại trang không phải nhận lại cả đường hội tụ.
+	// from is the last generation the client has, so a reload does not resend the whole curve.
 	after := int32(-1)
 	if v := r.URL.Query().Get("from"); v != "" {
 		n, err := strconv.Atoi(v)
@@ -55,9 +55,9 @@ func (h *Handler) progress(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
-	w.Header().Set("X-Accel-Buffering", "no") // reverse proxy không gom đệm
+	w.Header().Set("X-Accel-Buffering", "no") // keep reverse proxies from buffering
 	w.WriteHeader(http.StatusOK)
-	fmt.Fprint(w, "retry: 2000\n\n") // đứt kết nối thì nối lại sau 2 giây
+	fmt.Fprint(w, "retry: 2000\n\n") // reconnect 2 seconds after a drop
 	flusher.Flush()
 
 	ticker := time.NewTicker(progressInterval)
@@ -68,13 +68,13 @@ func (h *Handler) progress(w http.ResponseWriter, r *http.Request) {
 		p, err := h.service.ProgressAfter(r.Context(), id, after)
 		if err != nil {
 			if errors.Is(err, context.Canceled) {
-				return // người dùng đã rời trang
+				return // the user left the page
 			}
 			if errors.Is(err, ErrNotFound) {
 				sendEvent(w, flusher, "gone", map[string]string{"message": "run không còn tồn tại"})
 				return
 			}
-			h.log.Error("đọc tiến độ thất bại", "run_id", id, "err", err)
+			h.log.Error("read run progress", "run_id", id, "err", err)
 			sendEvent(w, flusher, "fail", map[string]string{"message": err.Error()})
 			return
 		}
@@ -84,7 +84,7 @@ func (h *Handler) progress(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if p.Done {
-			return // client nhận done = true rồi tự đóng; không gửi thêm gì nữa
+			return // the client closes after done = true
 		}
 
 		select {
@@ -97,8 +97,8 @@ func (h *Handler) progress(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// sendEvent gửi một event SSE. JSON được nén một dòng nên không cần cắt thành nhiều dòng data:.
-// Trả về false nếu kết nối đã đứt.
+// sendEvent writes one event and reports whether the connection is still alive. The JSON is a
+// single line, so it fits in one data: field.
 func sendEvent(w http.ResponseWriter, flusher http.Flusher, event string, payload any) bool {
 	data, err := json.Marshal(payload)
 	if err != nil {

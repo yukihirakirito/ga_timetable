@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// Cột nullable trong DB được sqlc trả về dưới dạng con trỏ; đổi sang chuỗi hiển thị ở đây
-// để template không phải xử lý nil.
+// sqlc returns nullable columns as pointers. These helpers turn them into display strings so
+// templates never deal with nil.
 func formatFloat(v *float64) string {
 	if v == nil {
 		return "—"

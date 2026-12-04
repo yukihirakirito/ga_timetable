@@ -1,13 +1,10 @@
--- Truy vấn cho CRUD danh mục (mốc G4).
+-- Catalog queries. Every table gets its own List, Get, Create, Update and Delete, since sqlc needs
+-- concrete tables and columns to generate types; internal/catalog writes the handler once for all.
 --
--- Mỗi danh mục cần đủ bộ: List / Get / Create / Update / Delete. Không viết câu "generic" nào
--- (sqlc cần biết bảng và cột để sinh kiểu), nhưng phần handler/form phía Go thì viết một lần
--- cho tất cả — xem internal/catalog.
---
--- Quy ước: câu List của danh mục nào cần nối bảng thì trả thêm cột tên của bảng kia, để trang
--- danh sách không phải truy vấn thêm cho từng dòng.
+-- A List query that needs a related table joins it and returns its name column, so the list page
+-- needs no query per row.
 
--- ===== Khoa =================================================================
+-- Departments
 
 -- name: ListDepartments :many
 SELECT id, code, name
@@ -35,7 +32,7 @@ DELETE
 FROM departments
 WHERE id = $1;
 
--- ===== Ngành ================================================================
+-- Majors
 
 -- name: ListMajors :many
 SELECT m.id,
@@ -66,9 +63,9 @@ DELETE
 FROM majors
 WHERE id = $1;
 
--- ===== Môn học ==============================================================
+-- Subjects
 
--- Lịch học của môn suy ra từ bảng quy đổi: trả luôn để trang danh sách hiện "2 buổi x 3 tiết".
+-- The subject's schedule comes from its credit rule; the list shows it as "2 buổi x 3 tiết".
 -- name: ListSubjects :many
 SELECT s.id,
        s.code,
@@ -112,7 +109,7 @@ DELETE
 FROM subjects
 WHERE id = $1;
 
--- ===== Phòng ================================================================
+-- Rooms
 
 -- name: ListRoomsCatalog :many
 SELECT r.id, r.code, r.room_type, rt.name AS room_type_name, r.capacity
@@ -142,7 +139,7 @@ DELETE
 FROM rooms
 WHERE id = $1;
 
--- ===== Giảng viên ===========================================================
+-- Lecturers
 
 -- name: ListLecturers :many
 SELECT l.id,
@@ -182,9 +179,9 @@ DELETE
 FROM lecturers
 WHERE id = $1;
 
--- ===== Lớp ==================================================================
+-- Classes
 
--- Sĩ số không còn là cột (migration 000004 bỏ student_classes.size): đếm từ students.
+-- Class size is counted from students (migration 000004 dropped student_classes.size).
 -- name: ListStudentClasses :many
 SELECT c.id,
        c.code,
@@ -216,9 +213,9 @@ DELETE
 FROM student_classes
 WHERE id = $1;
 
--- ===== Sinh viên ============================================================
+-- Students
 
--- Bảng này nhiều dòng nhất (bộ large: 2 477) nên là bảng duy nhất có tìm kiếm + phân trang.
+-- The largest table (2 477 rows in large), and the only one with search and pagination.
 -- name: ListStudents :many
 SELECT s.id,
        s.code,
@@ -265,11 +262,10 @@ DELETE
 FROM students
 WHERE id = $1;
 
--- ===== Bảng quy đổi tín chỉ =================================================
+-- Credit rules
 
--- Khoá chính là credits chứ không phải id tự tăng. Các giá trị suy ra (tổng tiết, tổng buổi,
--- số tuần) tính ngay trong SQL để trang danh sách giải thích được hệ quả của mỗi dòng;
--- đây cũng đúng công thức mà internal/snapshot ghi vào snapshot.
+-- The primary key is credits, not a serial id. The derived values (periods, sessions, weeks) are
+-- computed here so the list can show what each rule implies; the formulas match snapshot.sql.
 -- name: ListCreditRules :many
 SELECT credits,
        periods_per_session,
@@ -303,9 +299,9 @@ DELETE
 FROM credit_rules
 WHERE credits = $1;
 
--- ===== Loại phòng (chỉ xem) =================================================
+-- Room types
 
--- Mã loại phòng mang ngữ nghĩa (code dựa vào THEORY/LAB/STUDIO) nên không cho sửa.
+-- Read-only: code depends on the THEORY, LAB and STUDIO codes.
 -- name: ListRoomTypes :many
 SELECT rt.code,
        rt.name,
@@ -314,7 +310,7 @@ SELECT rt.code,
 FROM room_types rt
 ORDER BY rt.code;
 
--- ===== Danh sách để đổ vào ô chọn ===========================================
+-- Select box options
 
 -- name: OptionsDepartments :many
 SELECT id, (code || ' — ' || name)::text AS label
@@ -342,7 +338,7 @@ SELECT id, code AS label
 FROM student_classes
 ORDER BY code;
 
--- ===== Môn giảng viên dạy được (H7) =========================================
+-- Subjects a lecturer can teach (H7)
 
 -- name: ListLecturerSubjects :many
 SELECT ls.subject_id, s.code, s.name, s.credits
@@ -362,8 +358,8 @@ FROM lecturer_subjects
 WHERE lecturer_id = $1
   AND subject_id = $2;
 
--- Môn mà giảng viên chưa được gán, để chọn thêm. Lọc theo khoa của giảng viên trước cho gọn,
--- nhưng vẫn cho chọn môn khoa khác (dạy liên khoa là chuyện có thật).
+-- Subjects not yet assigned to the lecturer. Their own department's subjects come first, but other
+-- departments' subjects are allowed: lecturers do teach across departments.
 -- name: ListSubjectsNotTaughtBy :many
 SELECT s.id, s.code, s.name, s.department_id, d.code AS department_code
 FROM subjects s
@@ -374,7 +370,7 @@ WHERE NOT EXISTS (SELECT 1
                     AND ls.subject_id = s.id)
 ORDER BY s.code;
 
--- Số giảng viên dạy được một môn: trang xoá / cảnh báo cần biết môn nào đang còn 1 người dạy.
+-- Lecturers per subject, to warn about subjects only one lecturer can teach.
 -- name: CountLecturersPerSubject :many
 SELECT s.id, s.code, count(ls.lecturer_id)::int AS lecturers
 FROM subjects s
@@ -382,7 +378,7 @@ FROM subjects s
 GROUP BY s.id, s.code
 ORDER BY lecturers, s.code;
 
--- ===== Khung giờ bận (H5) / ưu tiên (S5) ====================================
+-- Lecturer busy (H5) and preferred (S5) slots
 
 -- name: ListLecturerSlots :many
 SELECT id, lecturer_id, day, period_from, period_to, kind
@@ -401,7 +397,7 @@ FROM lecturer_slots
 WHERE id = $1
   AND lecturer_id = $2;
 
--- ===== Chương trình đào tạo =================================================
+-- Curriculum
 
 -- name: ListCurriculum :many
 SELECT ci.term_no, ci.subject_id, s.code, s.name, s.credits
@@ -422,13 +418,13 @@ WHERE major_id = $1
   AND term_no = $2
   AND subject_id = $3;
 
--- Kỳ đào tạo lớn nhất của ngành, để biết cần hiện bao nhiêu kỳ.
+-- The major's highest term, which decides how many terms the page shows.
 -- name: MaxTermNo :one
 SELECT coalesce(max(term_no), 0)::int AS max_term
 FROM curriculum_items
 WHERE major_id = $1;
 
--- ===== Học thêm (H10) =======================================================
+-- Extra enrollments (H10)
 
 -- name: ListExtraEnrollments :many
 SELECT e.section_id,
@@ -446,8 +442,9 @@ FROM extra_enrollments e
 WHERE e.student_id = $1
 ORDER BY sem.start_date DESC, s.code;
 
--- Lớp-môn có thể học thêm: trừ lớp-môn của chính lớp sinh viên (ràng buộc này DB không CHECK được
--- vì phải so hai bảng; xem migration 000004 và contracts/validate.py) và trừ môn đã đăng ký.
+-- Sections the student may take as extras: not their own class's sections and not subjects they
+-- already take. A CHECK cannot express this because it spans tables (see migration 000004 and
+-- contracts/validate.py).
 -- name: ListSectionsForExtra :many
 SELECT cs.id,
        cs.semester_id,
@@ -465,8 +462,8 @@ WHERE cs.class_id <> st.class_id
                   FROM extra_enrollments e
                   WHERE e.student_id = st.id
                     AND e.section_id = cs.id)
-  -- Không học thêm môn mà lớp của chính sinh viên cũng đang học trong cùng học kỳ: trùng môn,
-  -- chỉ là ở lớp khác. validate.py gọi lỗi này là "trùng môn mà lớp đang học".
+  -- Not a subject the student's own class takes this semester, only in another class.
+  -- validate.py reports this as "trùng môn mà lớp đang học".
   AND NOT EXISTS (SELECT 1
                   FROM course_sections own
                   WHERE own.semester_id = cs.semester_id
@@ -485,10 +482,10 @@ FROM extra_enrollments
 WHERE section_id = $1
   AND student_id = $2;
 
--- ===== Kiểm tra dữ liệu =====================================================
+-- Data check
 
--- Môn có lớp-môn trong học kỳ nhưng không giảng viên nào dạy được: snapshot sẽ báo lỗi, nhưng
--- trang kiểm tra cần biết nó thuộc khoa nào để sửa cho nhanh.
+-- Subjects with sections this semester that no lecturer can teach. The snapshot check reports
+-- them too; this adds the department, which makes them quicker to fix.
 -- name: SubjectsWithoutLecturer :many
 SELECT DISTINCT s.id, s.code, s.name, d.code AS department_code
 FROM course_sections cs
@@ -498,9 +495,9 @@ WHERE cs.semester_id = $1
   AND NOT EXISTS (SELECT 1 FROM lecturer_subjects ls WHERE ls.subject_id = s.id)
 ORDER BY s.code;
 
--- Vì sao thêm được / không thêm được một lớp-môn vào danh sách học thêm. Ba điều kiện này DB
--- không CHECK được (phải so hai bảng), nên tầng Go kiểm trước khi INSERT — đúng những lỗi mà
--- contracts/validate.py sẽ báo nếu snapshot lọt qua.
+-- Why a section can or cannot be added as an extra. A CHECK cannot express these three rules
+-- because they span tables, so Go checks them before the INSERT; they are the errors
+-- contracts/validate.py would report otherwise.
 -- name: CheckExtraEnrollment :one
 SELECT (cs.class_id = st.class_id)                                 AS own_class,
        EXISTS (SELECT 1

@@ -89,9 +89,9 @@ type CheckExtraEnrollmentRow struct {
 	SubjectCode string
 }
 
-// Vì sao thêm được / không thêm được một lớp-môn vào danh sách học thêm. Ba điều kiện này DB
-// không CHECK được (phải so hai bảng), nên tầng Go kiểm trước khi INSERT — đúng những lỗi mà
-// contracts/validate.py sẽ báo nếu snapshot lọt qua.
+// Why a section can or cannot be added as an extra. A CHECK cannot express these three rules
+// because they span tables, so Go checks them before the INSERT; they are the errors
+// contracts/validate.py would report otherwise.
 func (q *Queries) CheckExtraEnrollment(ctx context.Context, arg CheckExtraEnrollmentParams) (CheckExtraEnrollmentRow, error) {
 	row := q.db.QueryRow(ctx, checkExtraEnrollment, arg.SectionID, arg.StudentID)
 	var i CheckExtraEnrollmentRow
@@ -118,7 +118,7 @@ type CountLecturersPerSubjectRow struct {
 	Lecturers int32
 }
 
-// Số giảng viên dạy được một môn: trang xoá / cảnh báo cần biết môn nào đang còn 1 người dạy.
+// Lecturers per subject, to warn about subjects only one lecturer can teach.
 func (q *Queries) CountLecturersPerSubject(ctx context.Context) ([]CountLecturersPerSubjectRow, error) {
 	rows, err := q.db.Query(ctx, countLecturersPerSubject)
 	if err != nil {
@@ -633,10 +633,9 @@ type ListCreditRulesRow struct {
 	Subjects          int32
 }
 
-// ===== Bảng quy đổi tín chỉ =================================================
-// Khoá chính là credits chứ không phải id tự tăng. Các giá trị suy ra (tổng tiết, tổng buổi,
-// số tuần) tính ngay trong SQL để trang danh sách giải thích được hệ quả của mỗi dòng;
-// đây cũng đúng công thức mà internal/snapshot ghi vào snapshot.
+// Credit rules
+// The primary key is credits, not a serial id. The derived values (periods, sessions, weeks) are
+// computed here so the list can show what each rule implies; the formulas match snapshot.sql.
 func (q *Queries) ListCreditRules(ctx context.Context) ([]ListCreditRulesRow, error) {
 	rows, err := q.db.Query(ctx, listCreditRules)
 	if err != nil {
@@ -682,7 +681,7 @@ type ListCurriculumRow struct {
 	Credits   int16
 }
 
-// ===== Chương trình đào tạo =================================================
+// Curriculum
 func (q *Queries) ListCurriculum(ctx context.Context, majorID int32) ([]ListCurriculumRow, error) {
 	rows, err := q.db.Query(ctx, listCurriculum, majorID)
 	if err != nil {
@@ -717,15 +716,12 @@ FROM departments
 ORDER BY code
 `
 
-// Truy vấn cho CRUD danh mục (mốc G4).
+// Catalog queries. Every table gets its own List, Get, Create, Update and Delete, since sqlc needs
+// concrete tables and columns to generate types; internal/catalog writes the handler once for all.
 //
-// Mỗi danh mục cần đủ bộ: List / Get / Create / Update / Delete. Không viết câu "generic" nào
-// (sqlc cần biết bảng và cột để sinh kiểu), nhưng phần handler/form phía Go thì viết một lần
-// cho tất cả — xem internal/catalog.
-//
-// Quy ước: câu List của danh mục nào cần nối bảng thì trả thêm cột tên của bảng kia, để trang
-// danh sách không phải truy vấn thêm cho từng dòng.
-// ===== Khoa =================================================================
+// A List query that needs a related table joins it and returns its name column, so the list page
+// needs no query per row.
+// Departments
 func (q *Queries) ListDepartments(ctx context.Context) ([]Department, error) {
 	rows, err := q.db.Query(ctx, listDepartments)
 	if err != nil {
@@ -774,7 +770,7 @@ type ListExtraEnrollmentsRow struct {
 	SubjectName  string
 }
 
-// ===== Học thêm (H10) =======================================================
+// Extra enrollments (H10)
 func (q *Queries) ListExtraEnrollments(ctx context.Context, studentID int32) ([]ListExtraEnrollmentsRow, error) {
 	rows, err := q.db.Query(ctx, listExtraEnrollments, studentID)
 	if err != nil {
@@ -811,7 +807,7 @@ WHERE lecturer_id = $1
 ORDER BY day, period_from, id
 `
 
-// ===== Khung giờ bận (H5) / ưu tiên (S5) ====================================
+// Lecturer busy (H5) and preferred (S5) slots
 func (q *Queries) ListLecturerSlots(ctx context.Context, lecturerID int32) ([]LecturerSlot, error) {
 	rows, err := q.db.Query(ctx, listLecturerSlots, lecturerID)
 	if err != nil {
@@ -855,7 +851,7 @@ type ListLecturerSubjectsRow struct {
 	Credits   int16
 }
 
-// ===== Môn giảng viên dạy được (H7) =========================================
+// Subjects a lecturer can teach (H7)
 func (q *Queries) ListLecturerSubjects(ctx context.Context, lecturerID int32) ([]ListLecturerSubjectsRow, error) {
 	rows, err := q.db.Query(ctx, listLecturerSubjects, lecturerID)
 	if err != nil {
@@ -909,7 +905,7 @@ type ListLecturersRow struct {
 	Slots             int32
 }
 
-// ===== Giảng viên ===========================================================
+// Lecturers
 func (q *Queries) ListLecturers(ctx context.Context, departmentID *int32) ([]ListLecturersRow, error) {
 	rows, err := q.db.Query(ctx, listLecturers, departmentID)
 	if err != nil {
@@ -956,7 +952,7 @@ type ListMajorsRow struct {
 	CurriculumItems int32
 }
 
-// ===== Ngành ================================================================
+// Majors
 func (q *Queries) ListMajors(ctx context.Context) ([]ListMajorsRow, error) {
 	rows, err := q.db.Query(ctx, listMajors)
 	if err != nil {
@@ -999,8 +995,8 @@ type ListRoomTypesRow struct {
 	Subjects int32
 }
 
-// ===== Loại phòng (chỉ xem) =================================================
-// Mã loại phòng mang ngữ nghĩa (code dựa vào THEORY/LAB/STUDIO) nên không cho sửa.
+// Room types
+// Read-only: code depends on the THEORY, LAB and STUDIO codes.
 func (q *Queries) ListRoomTypes(ctx context.Context) ([]ListRoomTypesRow, error) {
 	rows, err := q.db.Query(ctx, listRoomTypes)
 	if err != nil {
@@ -1042,7 +1038,7 @@ type ListRoomsCatalogRow struct {
 	Capacity     int32
 }
 
-// ===== Phòng ================================================================
+// Rooms
 func (q *Queries) ListRoomsCatalog(ctx context.Context) ([]ListRoomsCatalogRow, error) {
 	rows, err := q.db.Query(ctx, listRoomsCatalog)
 	if err != nil {
@@ -1086,8 +1082,8 @@ WHERE cs.class_id <> st.class_id
                   FROM extra_enrollments e
                   WHERE e.student_id = st.id
                     AND e.section_id = cs.id)
-  -- Không học thêm môn mà lớp của chính sinh viên cũng đang học trong cùng học kỳ: trùng môn,
-  -- chỉ là ở lớp khác. validate.py gọi lỗi này là "trùng môn mà lớp đang học".
+  -- Not a subject the student's own class takes this semester, only in another class.
+  -- validate.py reports this as "trùng môn mà lớp đang học".
   AND NOT EXISTS (SELECT 1
                   FROM course_sections own
                   WHERE own.semester_id = cs.semester_id
@@ -1105,8 +1101,9 @@ type ListSectionsForExtraRow struct {
 	SubjectName  string
 }
 
-// Lớp-môn có thể học thêm: trừ lớp-môn của chính lớp sinh viên (ràng buộc này DB không CHECK được
-// vì phải so hai bảng; xem migration 000004 và contracts/validate.py) và trừ môn đã đăng ký.
+// Sections the student may take as extras: not their own class's sections and not subjects they
+// already take. A CHECK cannot express this because it spans tables (see migration 000004 and
+// contracts/validate.py).
 func (q *Queries) ListSectionsForExtra(ctx context.Context, studentID int32) ([]ListSectionsForExtraRow, error) {
 	rows, err := q.db.Query(ctx, listSectionsForExtra, studentID)
 	if err != nil {
@@ -1154,8 +1151,8 @@ type ListStudentClassesRow struct {
 	Students  int32
 }
 
-// ===== Lớp ==================================================================
-// Sĩ số không còn là cột (migration 000004 bỏ student_classes.size): đếm từ students.
+// Classes
+// Class size is counted from students (migration 000004 dropped student_classes.size).
 func (q *Queries) ListStudentClasses(ctx context.Context) ([]ListStudentClassesRow, error) {
 	rows, err := q.db.Query(ctx, listStudentClasses)
 	if err != nil {
@@ -1216,8 +1213,8 @@ type ListStudentsRow struct {
 	Extras    int32
 }
 
-// ===== Sinh viên ============================================================
-// Bảng này nhiều dòng nhất (bộ large: 2 477) nên là bảng duy nhất có tìm kiếm + phân trang.
+// Students
+// The largest table (2 477 rows in large), and the only one with search and pagination.
 func (q *Queries) ListStudents(ctx context.Context, arg ListStudentsParams) ([]ListStudentsRow, error) {
 	rows, err := q.db.Query(ctx, listStudents,
 		arg.ClassID,
@@ -1284,8 +1281,8 @@ type ListSubjectsRow struct {
 	SessionsPerWeek   int16
 }
 
-// ===== Môn học ==============================================================
-// Lịch học của môn suy ra từ bảng quy đổi: trả luôn để trang danh sách hiện "2 buổi x 3 tiết".
+// Subjects
+// The subject's schedule comes from its credit rule; the list shows it as "2 buổi x 3 tiết".
 func (q *Queries) ListSubjects(ctx context.Context, departmentID *int32) ([]ListSubjectsRow, error) {
 	rows, err := q.db.Query(ctx, listSubjects, departmentID)
 	if err != nil {
@@ -1336,8 +1333,8 @@ type ListSubjectsNotTaughtByRow struct {
 	DepartmentCode string
 }
 
-// Môn mà giảng viên chưa được gán, để chọn thêm. Lọc theo khoa của giảng viên trước cho gọn,
-// nhưng vẫn cho chọn môn khoa khác (dạy liên khoa là chuyện có thật).
+// Subjects not yet assigned to the lecturer. Their own department's subjects come first, but other
+// departments' subjects are allowed: lecturers do teach across departments.
 func (q *Queries) ListSubjectsNotTaughtBy(ctx context.Context, lecturerID int32) ([]ListSubjectsNotTaughtByRow, error) {
 	rows, err := q.db.Query(ctx, listSubjectsNotTaughtBy, lecturerID)
 	if err != nil {
@@ -1370,7 +1367,7 @@ FROM curriculum_items
 WHERE major_id = $1
 `
 
-// Kỳ đào tạo lớn nhất của ngành, để biết cần hiện bao nhiêu kỳ.
+// The major's highest term, which decides how many terms the page shows.
 func (q *Queries) MaxTermNo(ctx context.Context, majorID int32) (int32, error) {
 	row := q.db.QueryRow(ctx, maxTermNo, majorID)
 	var max_term int32
@@ -1422,7 +1419,7 @@ type OptionsDepartmentsRow struct {
 	Label string
 }
 
-// ===== Danh sách để đổ vào ô chọn ===========================================
+// Select box options
 func (q *Queries) OptionsDepartments(ctx context.Context) ([]OptionsDepartmentsRow, error) {
 	rows, err := q.db.Query(ctx, optionsDepartments)
 	if err != nil {
@@ -1616,9 +1613,9 @@ type SubjectsWithoutLecturerRow struct {
 	DepartmentCode string
 }
 
-// ===== Kiểm tra dữ liệu =====================================================
-// Môn có lớp-môn trong học kỳ nhưng không giảng viên nào dạy được: snapshot sẽ báo lỗi, nhưng
-// trang kiểm tra cần biết nó thuộc khoa nào để sửa cho nhanh.
+// Data check
+// Subjects with sections this semester that no lecturer can teach. The snapshot check reports
+// them too; this adds the department, which makes them quicker to fix.
 func (q *Queries) SubjectsWithoutLecturer(ctx context.Context, semesterID int32) ([]SubjectsWithoutLecturerRow, error) {
 	rows, err := q.db.Query(ctx, subjectsWithoutLecturer, semesterID)
 	if err != nil {

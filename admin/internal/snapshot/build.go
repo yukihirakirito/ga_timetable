@@ -10,7 +10,7 @@ import (
 
 const dateLayout = "2006-01-02"
 
-// Store gom đúng các truy vấn cần để dựng snapshot (khai báo tại nơi dùng, xem internal/dashboard).
+// Store lists the queries Build needs.
 type Store interface {
 	GetSemester(ctx context.Context, id int32) (store.GetSemesterRow, error)
 	ListHolidays(ctx context.Context, semesterID int32) ([]store.ListHolidaysRow, error)
@@ -23,44 +23,44 @@ type Store interface {
 	ListStudentGroups(ctx context.Context, semesterID int32) ([]store.ListStudentGroupsRow, error)
 }
 
-// Build dựng snapshot cho một học kỳ. `now` là giá trị cho generated_at, truyền vào thay vì gọi
-// time.Now() bên trong để test so sánh được từng byte với snapshot mẫu.
+// Build assembles the snapshot of one semester. now becomes generated_at; it is a parameter so
+// tests can compare the output with the seed snapshots byte for byte.
 func Build(ctx context.Context, s Store, semesterID int32, now time.Time) (*Snapshot, error) {
 	sem, err := s.GetSemester(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc học kỳ %d: %w", semesterID, err)
+		return nil, fmt.Errorf("get semester %d: %w", semesterID, err)
 	}
 	holidays, err := s.ListHolidays(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc ngày lễ: %w", err)
+		return nil, fmt.Errorf("list holidays: %w", err)
 	}
 	rooms, err := s.ListRooms(ctx)
 	if err != nil {
-		return nil, fmt.Errorf("đọc phòng: %w", err)
+		return nil, fmt.Errorf("list rooms: %w", err)
 	}
 	lecturers, err := s.ListSnapshotLecturers(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc giảng viên: %w", err)
+		return nil, fmt.Errorf("list lecturers: %w", err)
 	}
 	slots, err := s.ListSnapshotLecturerSlots(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc khung giờ giảng viên: %w", err)
+		return nil, fmt.Errorf("list lecturer slots: %w", err)
 	}
 	subjects, err := s.ListSnapshotSubjects(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc môn: %w", err)
+		return nil, fmt.Errorf("list subjects: %w", err)
 	}
 	classes, err := s.ListSnapshotClasses(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc lớp: %w", err)
+		return nil, fmt.Errorf("list classes: %w", err)
 	}
 	sections, err := s.ListSnapshotSections(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc lớp-môn: %w", err)
+		return nil, fmt.Errorf("list sections: %w", err)
 	}
 	groups, err := s.ListStudentGroups(ctx, semesterID)
 	if err != nil {
-		return nil, fmt.Errorf("đọc nhóm sinh viên: %w", err)
+		return nil, fmt.Errorf("list student groups: %w", err)
 	}
 
 	out := &Snapshot{
@@ -95,7 +95,7 @@ func Build(ctx context.Context, s Store, semesterID int32, now time.Time) (*Snap
 		})
 	}
 
-	// Gộp lecturer_slots thành hai danh sách của từng giảng viên (solver không cần biết cột kind).
+	// Split lecturer_slots into the two lists of each lecturer; the solver never sees the kind column.
 	unavailable := map[int32][]TimeRange{}
 	preferred := map[int32][]TimeRange{}
 	for _, sl := range slots {
@@ -106,7 +106,7 @@ func Build(ctx context.Context, s Store, semesterID int32, now time.Time) (*Snap
 		case "PREFERRED":
 			preferred[sl.LecturerID] = append(preferred[sl.LecturerID], r)
 		default:
-			return nil, fmt.Errorf("giảng viên %d: khung giờ có kind lạ %q", sl.LecturerID, sl.Kind)
+			return nil, fmt.Errorf("lecturer %d: unknown slot kind %q", sl.LecturerID, sl.Kind)
 		}
 	}
 	for _, l := range lecturers {
@@ -160,7 +160,7 @@ func ints(in []int32) []int {
 	return out
 }
 
-// JSON Schema đòi mảng, nên nil phải thành [] chứ không được là null.
+// The schema requires arrays, so nil must marshal as [] rather than null.
 func orEmpty(in []TimeRange) []TimeRange {
 	if in == nil {
 		return []TimeRange{}

@@ -5,13 +5,14 @@ Mục tiêu: code đọc như do người viết Go lâu năm viết. Gần như
 [Google Go Style Guide](https://google.github.io/styleguide/go/guide). File này chỉ chọn ra những điều
 hay bị làm sai trong repo và chốt những chỗ các nguồn đó để ngỏ (ngôn ngữ, cách gói lỗi).
 
-Code mới theo file này. Code cũ được dọn trong một lần riêng, **không** sửa lẻ tẻ khi đang làm việc khác.
+Toàn bộ `admin/` đã theo file này. Code sinh ra (`internal/db/store`) không sửa tay: comment của nó lấy từ
+`internal/db/queries/*.sql`, nên comment trong file SQL cũng viết tiếng Anh.
 
 ## 0. Ngôn ngữ: viết cho người sẽ đọc
 
 | Thứ gì | Ngôn ngữ |
 |---|---|
-| Comment, doc comment, tên biến/hàm/type | Tiếng Anh |
+| Comment, doc comment, tên biến/hàm/type, tên hàm test và subtest | Tiếng Anh |
 | Log (`slog`), lỗi nội bộ (`errors.New`, `fmt.Errorf`), thông báo của test | Tiếng Anh |
 | Chữ người dùng thấy: template, lỗi form, lỗi kiểm tra dữ liệu học kỳ, thông báo trên trang | Tiếng Việt |
 
@@ -34,8 +35,12 @@ http.Redirect(w, r, target, http.StatusSeeOther)
 id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
 ```
 
-- **Doc comment** cho mọi tên exported: câu hoàn chỉnh, bắt đầu bằng chính tên đó, có dấu chấm.
+- **Doc comment** là câu hoàn chỉnh, bắt đầu bằng chính tên đó, có dấu chấm.
   `// Create stores a PENDING run and returns its ID.` Không viết kiểu `// Create: ...`.
+  Tên exported nên có doc comment khi nó nói thêm được điều gì; constructor `NewXxx` hay type hiển nhiên
+  (`Handler`, `Service`) thì bỏ qua được, đừng viết câu lặp lại tên kiểu `// NewHandler creates a new Handler.`
+- Comment đặt sát ngay trên khai báo nó mô tả. Một đoạn comment trôi nổi (có dòng trống ngăn cách) thì
+  `go doc` không thấy; comment ngay trên `package` thì gộp vào tài liệu của package.
 - **Package comment**: một đoạn ngắn ở đầu một file của package, `// Package runs ...`.
 - Không có trong file `.go`:
   - vạch chia phần `// --- list ------`: muốn chia thì tách file;

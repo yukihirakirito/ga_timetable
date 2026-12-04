@@ -26,8 +26,8 @@ type GetSemesterRow struct {
 	ExamWeeks  int16
 }
 
-// Các truy vấn dựng input_snapshot 2.0 (xem contracts/README.md).
-// Snapshot chỉ chứa thứ liên quan tới một học kỳ, và Go tính sẵn mọi giá trị suy ra từ tín chỉ.
+// Queries that build input_snapshot 2.0 (see contracts/README.md). A snapshot holds only what
+// concerns one semester, and every value derived from credits is computed here.
 func (q *Queries) GetSemester(ctx context.Context, id int32) (GetSemesterRow, error) {
 	row := q.db.QueryRow(ctx, getSemester, id)
 	var i GetSemesterRow
@@ -122,7 +122,7 @@ type ListSnapshotClassesRow struct {
 	Size   int32
 }
 
-// Sĩ số lớp đếm từ bảng students (cột student_classes.size đã bỏ ở migration 000004).
+// Class size is counted from students (migration 000004 dropped student_classes.size).
 func (q *Queries) ListSnapshotClasses(ctx context.Context, semesterID int32) ([]ListSnapshotClassesRow, error) {
 	rows, err := q.db.Query(ctx, listSnapshotClasses, semesterID)
 	if err != nil {
@@ -210,7 +210,8 @@ type ListSnapshotLecturersRow struct {
 	SubjectIds        []int32
 }
 
-// Giảng viên dạy được ít nhất một môn có lớp-môn trong học kỳ; subject_ids lọc theo đúng các môn đó.
+// Lecturers who can teach at least one subject with sections this semester; subject_ids keeps
+// only those subjects.
 func (q *Queries) ListSnapshotLecturers(ctx context.Context, semesterID int32) ([]ListSnapshotLecturersRow, error) {
 	rows, err := q.db.Query(ctx, listSnapshotLecturers, semesterID)
 	if err != nil {
@@ -267,11 +268,11 @@ type ListSnapshotSectionsRow struct {
 	Size              int32
 }
 
-// Giá trị suy ra từ tín chỉ nằm ở đúng một chỗ (SQL này), Python không tính lại:
+// The values derived from credits live here and nowhere else; the solver does not recompute them:
 //
-//	total_periods  = 15 x TC
-//	total_sessions = ceil(total_periods / periods_per_session)  -- chia nguyên nên cộng bù trước khi chia
-//	size           = sĩ số lớp + số sinh viên học thêm lớp-môn này
+//	total_periods  = 15 x credits
+//	total_sessions = ceil(total_periods / periods_per_session), in integer arithmetic
+//	size           = class size + students taking this section as an extra
 func (q *Queries) ListSnapshotSections(ctx context.Context, semesterID int32) ([]ListSnapshotSectionsRow, error) {
 	rows, err := q.db.Query(ctx, listSnapshotSections, semesterID)
 	if err != nil {
@@ -316,7 +317,7 @@ type ListSnapshotSubjectsRow struct {
 	RoomType string
 }
 
-// Chỉ môn có lớp-môn trong học kỳ này.
+// Only subjects with sections in this semester.
 func (q *Queries) ListSnapshotSubjects(ctx context.Context, semesterID int32) ([]ListSnapshotSubjectsRow, error) {
 	rows, err := q.db.Query(ctx, listSnapshotSubjects, semesterID)
 	if err != nil {
@@ -363,8 +364,8 @@ type ListStudentGroupsRow struct {
 	Students        int32
 }
 
-// Gom sinh viên có học thêm thành nhóm: cùng lớp, cùng tập lớp-môn học thêm thì là một nhóm.
-// Snapshot không chứa từng sinh viên, chỉ chứa số lượng mỗi nhóm.
+// Students with the same class and the same extra sections form one group. The snapshot holds
+// group sizes, not individual students.
 func (q *Queries) ListStudentGroups(ctx context.Context, semesterID int32) ([]ListStudentGroupsRow, error) {
 	rows, err := q.db.Query(ctx, listStudentGroups, semesterID)
 	if err != nil {

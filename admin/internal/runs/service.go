@@ -1,9 +1,8 @@
-// Package runs là tính năng "chạy xếp lịch" (mốc G3): tạo job cho worker Python, theo dõi tiến độ,
-// huỷ job.
+// Package runs creates scheduling runs, follows their progress and cancels them.
 //
-// Go **không** chạy GA. Tạo run chỉ là ghi một dòng PENDING vào schedule_runs kèm hai thứ đóng băng:
-// params (theo contracts/run_params.schema.json) và input_snapshot (xem internal/snapshot).
-// Worker Python tự nhận job bằng SELECT ... FOR UPDATE SKIP LOCKED.
+// The GA itself runs in the Python worker. Creating a run only inserts a PENDING row into
+// schedule_runs with two frozen inputs: the params (contracts/run_params.schema.json) and the
+// input snapshot (internal/snapshot). Workers claim rows with SELECT ... FOR UPDATE SKIP LOCKED.
 package runs
 
 import (
@@ -20,8 +19,8 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/snapshot"
 )
 
-// Store gom đúng các truy vấn tính năng này cần. snapshot.Store được nhúng vào vì tạo run phải
-// dựng snapshot trước; struct Queries do sqlc sinh thoả mãn cả hai.
+// Store lists the queries this package needs. It embeds snapshot.Store because creating a run
+// builds a snapshot first.
 type Store interface {
 	snapshot.Store
 	ListSemesters(ctx context.Context) ([]store.Semester, error)
@@ -45,32 +44,27 @@ func NewService(s Store, params *ParamsSchema, v *snapshot.Validator) *Service {
 	return &Service{store: s, params: params, validator: v, now: time.Now}
 }
 
-// ParamsSchema cho handler dùng để sinh form.
+// ParamsSchema returns the contract the run form is generated from.
 func (s *Service) ParamsSchema() *ParamsSchema { return s.params }
 
-// --- lỗi -----------------------------------------------------------------------
-
-// InvalidInput là lỗi do dữ liệu người dùng gửi lên (params sai, snapshot của học kỳ chưa đủ điều
-// kiện xếp lịch), khác với lỗi hệ thống. Handler phân biệt bằng errors.As để trả 422 kèm form
-// thay vì 500.
+// InvalidInput reports a problem the user can fix: bad params, or a semester whose data cannot
+// be scheduled yet. Handlers detect it with errors.As and answer 422 with the form instead of 500.
 type InvalidInput struct {
-	Errors      []string          // thông báo để hiện trên trang
-	FieldErrors map[string]string // lỗi gắn vào từng trường của form
+	Errors      []string          // messages for the page
+	FieldErrors map[string]string // messages attached to form fields
 }
 
 func (e *InvalidInput) Error() string {
-	return "dữ liệu không hợp lệ: " + strings.Join(e.Errors, "; ")
+	return "invalid input: " + strings.Join(e.Errors, "; ")
 }
 
-// ErrCannotCancel: run đã kết thúc (DONE/FAILED/CANCELLED) thì không huỷ được nữa.
-var ErrCannotCancel = errors.New("run không ở trạng thái huỷ được")
+// ErrCannotCancel means the run has already finished (DONE, FAILED or CANCELLED).
+var ErrCannotCancel = errors.New("run is not cancellable")
 
-// ErrNotFound: không có run với id đó.
-var ErrNotFound = errors.New("không có run này")
+// ErrNotFound means there is no run with that ID.
+var ErrNotFound = errors.New("run not found")
 
-// --- tạo run -------------------------------------------------------------------
-
-// Semester là một học kỳ trong ô chọn của form.
+// Semester is an option of the semester select box.
 type Semester struct {
 	ID   int32
 	Name string
@@ -79,7 +73,7 @@ type Semester struct {
 func (s *Service) Semesters(ctx context.Context) ([]Semester, error) {
 	rows, err := s.store.ListSemesters(ctx)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list semesters: %w", err)
 	}
 	out := make([]Semester, 0, len(rows))
 	for _, r := range rows {
@@ -88,11 +82,11 @@ func (s *Service) Semesters(ctx context.Context) ([]Semester, error) {
 	return out, nil
 }
 
-// Create dựng snapshot + params rồi ghi một run PENDING. Trả về id của run.
+// Create stores a PENDING run for the semester and returns its ID.
 //
-// Thứ tự kiểm tra có chủ ý: params trước (rẻ, lỗi thường ở đây), snapshot sau (phải truy vấn
-// cả học kỳ). Snapshot được kiểm tra bằng đúng hợp đồng dùng chung với Python, nên lỗi dữ liệu
-// hiện ngay lúc bấm tạo chứ không đợi worker chạy rồi mới FAILED.
+// Params are checked first because that is cheap and where mistakes usually are; the snapshot
+// needs queries over the whole semester. The snapshot is validated against the contract the
+// worker uses, so bad data shows up now instead of as a FAILED run later.
 func (s *Service) Create(ctx context.Context, semesterID int32, values map[string]string) (int64, error) {
 	params, fieldErrors, errs := s.params.ParseForm(values)
 	errs = append(errs, s.params.ValidateParams(params)...)
@@ -121,14 +115,12 @@ func (s *Service) Create(ctx context.Context, semesterID int32, values map[strin
 		SemesterID: semesterID, Params: paramsJSON, InputSnapshot: snapJSON,
 	})
 	if err != nil {
-		return 0, err
+		return 0, fmt.Errorf("insert run: %w", err)
 	}
 	return row.ID, nil
 }
 
-// --- danh sách -----------------------------------------------------------------
-
-// Row là một dòng trong bảng danh sách run.
+// Row is one line of the run list.
 type Row struct {
 	ID         int64
 	Semester   string
@@ -141,11 +133,11 @@ type Row struct {
 	Duration   string
 }
 
-// List trả về các run gần nhất; semesterID nil là tất cả học kỳ.
+// List returns the latest runs. A nil semesterID means all semesters.
 func (s *Service) List(ctx context.Context, semesterID *int32, limit int32) ([]Row, error) {
 	rows, err := s.store.ListRuns(ctx, store.ListRunsParams{SemesterID: semesterID, Lim: limit})
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("list runs: %w", err)
 	}
 	out := make([]Row, 0, len(rows))
 	for _, r := range rows {
@@ -160,22 +152,20 @@ func (s *Service) List(ctx context.Context, semesterID *int32, limit int32) ([]R
 	return out, nil
 }
 
-// --- chi tiết ------------------------------------------------------------------
-
 type Violation struct {
 	Code     string
 	Severity string
 	Count    int32
 }
 
-// Detail là toàn bộ dữ liệu trang chi tiết một run.
+// Detail is everything the run detail page shows.
 type Detail struct {
 	ID               int64
 	SemesterID       int32
 	Semester         string
 	Status           string
 	Worker           string
-	Params           []Section // params đã lưu, hiện theo đúng thứ tự trong hợp đồng
+	Params           []Section // stored params, in contract order
 	Fitness          string
 	Hard             string
 	Soft             string
@@ -186,11 +176,11 @@ type Detail struct {
 	Duration         string
 	TemplateSessions int64
 	CalendarSessions int64
-	LastGeneration   int32 // -1 nếu chưa có thế hệ nào; cũng là con trỏ bắt đầu cho SSE
-	Generations      int   // số thế hệ tối đa trong params, để vẽ trục x
+	LastGeneration   int32 // -1 before the first generation; where the progress stream starts
+	Generations      int   // generations in params, the length of the chart's x axis
 	Error            string
 	Violations       []Violation
-	Live             bool // PENDING/RUNNING: trang mở SSE theo dõi
+	Live             bool // PENDING or RUNNING: the page follows progress
 	CanCancel        bool
 }
 
@@ -201,12 +191,12 @@ func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
 		if errors.Is(err, pgx.ErrNoRows) {
 			return out, ErrNotFound
 		}
-		return out, err
+		return out, fmt.Errorf("get run %d: %w", id, err)
 	}
 
 	values, err := s.params.Values(r.Params)
 	if err != nil {
-		return out, fmt.Errorf("đọc params của run %d: %w", id, err)
+		return out, fmt.Errorf("params of run %d: %w", id, err)
 	}
 
 	out = Detail{
@@ -226,7 +216,7 @@ func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
 
 	vs, err := s.store.CountRunViolations(ctx, id)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("count violations of run %d: %w", id, err)
 	}
 	out.Violations = make([]Violation, 0, len(vs))
 	for _, v := range vs {
@@ -235,10 +225,8 @@ func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
 	return out, nil
 }
 
-// --- huỷ -----------------------------------------------------------------------
-
-// Cancel đổi PENDING/RUNNING thành CANCELLED. Worker đang chạy phát hiện mất quyền ở nhịp
-// heartbeat kế tiếp rồi tự dừng, nên ở đây không cần đợi.
+// Cancel moves a PENDING or RUNNING run to CANCELLED. A worker running it notices at its next
+// heartbeat and stops on its own, so there is nothing to wait for here.
 func (s *Service) Cancel(ctx context.Context, id int64) error {
 	if _, err := s.store.CancelRun(ctx, id); err != nil {
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -249,9 +237,7 @@ func (s *Service) Cancel(ctx context.Context, id int64) error {
 	return nil
 }
 
-// --- tiến độ (cho SSE) ---------------------------------------------------------
-
-// Point là một thế hệ trên đường hội tụ.
+// Point is one generation of the convergence curve.
 type Point struct {
 	Generation     int32   `json:"g"`
 	BestFitness    float64 `json:"best"`
@@ -260,7 +246,7 @@ type Point struct {
 	ElapsedMs      int32   `json:"ms"`
 }
 
-// Progress là một lát tiến độ: trạng thái hiện tại + những thế hệ chưa gửi.
+// Progress is the current run state plus the generations not sent yet.
 type Progress struct {
 	Status   string  `json:"status"`
 	Fitness  string  `json:"fitness"`
@@ -269,12 +255,12 @@ type Progress struct {
 	Duration string  `json:"duration"`
 	Error    string  `json:"error"`
 	Points   []Point `json:"points"`
-	Last     int32   `json:"last"` // thế hệ mới nhất đã gửi, dùng làm con trỏ cho lần sau
-	Done     bool    `json:"done"` // run đã kết thúc: client đóng kết nối
+	Last     int32   `json:"last"` // newest generation sent; the next request starts after it
+	Done     bool    `json:"done"` // the run has finished and the client should close
 }
 
-// ProgressAfter đọc trạng thái run cộng các thế hệ có generation > after.
-// Chỉ đọc bảng, không giữ transaction: hàm này được gọi mỗi giây trong lúc GA chạy.
+// ProgressAfter returns the run state and the generations after after. It runs every second
+// while the GA works, so it only reads and holds no transaction.
 func (s *Service) ProgressAfter(ctx context.Context, id int64, after int32) (Progress, error) {
 	var out Progress
 	st, err := s.store.GetRunState(ctx, id)
@@ -282,11 +268,11 @@ func (s *Service) ProgressAfter(ctx context.Context, id int64, after int32) (Pro
 		if errors.Is(err, pgx.ErrNoRows) {
 			return out, ErrNotFound
 		}
-		return out, err
+		return out, fmt.Errorf("get state of run %d: %w", id, err)
 	}
 	rows, err := s.store.ListRunProgress(ctx, store.ListRunProgressParams{RunID: id, Generation: after})
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("list progress of run %d: %w", id, err)
 	}
 
 	out = Progress{

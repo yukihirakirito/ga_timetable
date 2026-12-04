@@ -9,7 +9,7 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
-// listLimit: số run hiện trên trang danh sách.
+// listLimit is how many runs the list page shows.
 const listLimit = 50
 
 type Handler struct {
@@ -22,8 +22,8 @@ func NewHandler(s *Service, r *web.Renderer, log *slog.Logger) *Handler {
 	return &Handler{service: s, renderer: r, log: log}
 }
 
-// Routes: phần định tuyến của riêng tính năng này (xem internal/dashboard).
-// Mẫu đường dẫn của net/http chọn mẫu cụ thể hơn, nên "GET /runs/new" thắng "GET /runs/{id}".
+// Routes registers the run pages on mux. ServeMux prefers the more specific pattern, so
+// "GET /runs/new" wins over "GET /runs/{id}".
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /runs", h.list)
 	mux.HandleFunc("GET /runs/new", h.newForm)
@@ -33,7 +33,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /runs/{id}/cancel", h.cancel)
 }
 
-// pageVM là phần layout cần ở mọi trang.
+// pageVM holds what the layout needs on every page.
 type pageVM struct {
 	Title    string
 	Nav      string
@@ -44,7 +44,7 @@ type pageVM struct {
 type listVM struct {
 	pageVM
 	Semesters  []Semester
-	SemesterID int32 // 0: tất cả học kỳ
+	SemesterID int32 // 0 means all semesters
 	Runs       []Row
 }
 
@@ -56,8 +56,8 @@ type formVM struct {
 	Errors     []string
 }
 
-// Detail không nhúng thẳng vào detailVM: cả hai đều có trường Error (một là lỗi hệ thống của
-// trang, một là lỗi do worker ghi lại), nhúng vào thì template không biết chọn cái nào.
+// Detail is a named field rather than embedded: both it and pageVM have an Error field (the
+// worker's error and the page's own), and embedding both would make .Error ambiguous.
 type detailVM struct {
 	pageVM
 	Run Detail
@@ -67,13 +67,11 @@ func page(title, nav string) pageVM {
 	return pageVM{Title: title, Nav: nav, DBOnline: true}
 }
 
-// fail ghi log lỗi hệ thống rồi render trang kèm thông báo, thay vì để trang trắng.
+// fail logs err and renders the page with the error shown, rather than a blank page.
 func (h *Handler) fail(w http.ResponseWriter, page string, vm any, err error) {
-	h.log.Error("lỗi khi xử lý trang chạy xếp lịch", "page", page, "err", err)
+	h.log.Error("render runs page", "page", page, "err", err)
 	h.renderer.Render(w, http.StatusInternalServerError, page, vm)
 }
-
-// --- danh sách -----------------------------------------------------------------
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	vm := listVM{pageVM: page("Chạy xếp lịch", "runs")}
@@ -106,8 +104,6 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) {
 	vm.Runs = runs
 	h.renderer.Render(w, http.StatusOK, "runs.html", vm)
 }
-
-// --- tạo run -------------------------------------------------------------------
 
 func (h *Handler) newForm(w http.ResponseWriter, r *http.Request) {
 	vm := formVM{pageVM: page("Tạo lần chạy mới", "runs")}
@@ -161,7 +157,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		var invalid *InvalidInput
 		if errors.As(err, &invalid) {
-			// Lỗi người dùng: trả lại form kèm đúng thứ vừa nhập, không mất dữ liệu.
+			// The user's mistake: show the form again with their input intact.
 			vm.Sections = h.service.ParamsSchema().Form(values, invalid.FieldErrors)
 			vm.Errors = invalid.Errors
 			h.renderer.Render(w, http.StatusUnprocessableEntity, "run_new.html", vm)
@@ -173,12 +169,11 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	h.log.Info("đã tạo run", "run_id", id, "semester_id", semesterID)
-	// 303 để trình duyệt chuyển sang GET: bấm F5 ở trang tiến độ không tạo thêm run.
+	h.log.Info("run created", "run_id", id, "semester_id", semesterID)
+	// 303 makes the browser follow up with GET, so refreshing the progress page cannot create
+	// another run.
 	http.Redirect(w, r, "/runs/"+strconv.FormatInt(id, 10), http.StatusSeeOther)
 }
-
-// --- chi tiết ------------------------------------------------------------------
 
 func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.runID(w, r)
@@ -201,8 +196,6 @@ func (h *Handler) detail(w http.ResponseWriter, r *http.Request) {
 	h.renderer.Render(w, http.StatusOK, "run.html", vm)
 }
 
-// --- huỷ -----------------------------------------------------------------------
-
 func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 	id, ok := h.runID(w, r)
 	if !ok {
@@ -214,15 +207,15 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "run đã kết thúc, không huỷ được nữa", http.StatusConflict)
 		return
 	case err != nil:
-		h.log.Error("huỷ run thất bại", "run_id", id, "err", err)
+		h.log.Error("cancel run", "run_id", id, "err", err)
 		http.Error(w, "không huỷ được: "+err.Error(), http.StatusInternalServerError)
 		return
 	}
-	h.log.Info("đã huỷ run", "run_id", id)
+	h.log.Info("run cancelled", "run_id", id)
 
 	target := "/runs/" + strconv.FormatInt(id, 10)
 	if web.IsHTMX(r) {
-		// htmx tự tải lại trang để lấy trạng thái mới (badge, nút, thời điểm kết thúc).
+		// htmx reloads the page, which picks up the new badge, buttons and finish time.
 		w.Header().Set("HX-Redirect", target)
 		w.WriteHeader(http.StatusNoContent)
 		return

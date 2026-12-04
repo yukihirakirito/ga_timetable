@@ -1,7 +1,5 @@
-// Package config đọc cấu hình từ biến môi trường, bổ sung bằng file .env ở gốc repo.
-//
-// Tương đương Laravel: file .env + config/*.php, nhưng không có helper env() toàn cục -
-// mọi thứ nằm trong struct Config và được truyền tay xuống nơi cần dùng.
+// Package config reads settings from environment variables, falling back to the .env file at the
+// repo root.
 package config
 
 import (
@@ -11,14 +9,15 @@ import (
 	"strings"
 )
 
+// Config holds the settings the admin server needs at startup.
 type Config struct {
 	DatabaseURL string
-	Addr        string // địa chỉ HTTP, ví dụ ":8080"
+	Addr        string // HTTP listen address, e.g. ":8080"
 	RepoRoot    string
 }
 
-// RepoRoot tìm gốc repo bằng cách đi ngược lên từ thư mục hiện tại cho tới khi thấy db/migrations.
-// Nhờ vậy chạy `go run ./cmd/admin` từ admin/ hay `go test ./...` từ package con đều ra cùng kết quả.
+// RepoRoot walks up from the working directory until it finds db/migrations, so that
+// `go run ./cmd/admin` and `go test` in any package agree on where the repo is.
 func RepoRoot() (string, error) {
 	dir, err := os.Getwd()
 	if err != nil {
@@ -30,12 +29,13 @@ func RepoRoot() (string, error) {
 		}
 		parent := filepath.Dir(dir)
 		if parent == dir {
-			return "", fmt.Errorf("không tìm thấy gốc repo (thư mục chứa db/migrations) từ %s", dir)
+			return "", fmt.Errorf("repo root not found: no db/migrations above %s", dir)
 		}
 		dir = parent
 	}
 }
 
+// Load builds the Config. Environment variables win over .env.
 func Load() (Config, error) {
 	root, err := RepoRoot()
 	if err != nil {
@@ -61,8 +61,8 @@ func Load() (Config, error) {
 	return cfg, nil
 }
 
-// DatabaseURL ghép DSN từ các biến DB_*; dbname khác rỗng thì thay cho DB_NAME (dùng cho database test).
-// Giữ đúng thứ tự ưu tiên như solver/src/solver/worker.py: biến môi trường thắng file .env.
+// DatabaseURL builds a DSN from the DB_* variables. A non-empty dbname replaces DB_NAME, which is
+// how tests point at their own database. The precedence matches solver/src/solver/worker.py.
 func DatabaseURL(env map[string]string, dbname string) string {
 	get := func(key, fallback string) string {
 		if v, ok := os.LookupEnv(key); ok && v != "" {
@@ -81,7 +81,8 @@ func DatabaseURL(env map[string]string, dbname string) string {
 		get("DB_HOST", "localhost"), get("DB_PORT", "5432"), dbname)
 }
 
-// Dotenv đọc .env ở gốc repo; thiếu file thì trả map rỗng (biến môi trường vẫn dùng được).
+// Dotenv reads the .env file at root. A missing file yields an empty map, since environment
+// variables alone are enough.
 func Dotenv(root string) map[string]string { return dotenv(filepath.Join(root, ".env")) }
 
 func dotenv(path string) map[string]string {

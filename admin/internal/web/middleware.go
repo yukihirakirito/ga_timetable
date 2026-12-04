@@ -7,12 +7,10 @@ import (
 	"time"
 )
 
-// Middleware là một lớp bọc quanh handler, đúng vai trò middleware trong Laravel
-// (app/Http/Middleware + Kernel.php). Khác ở chỗ không có "kernel" đăng ký toàn cục:
-// thứ tự các lớp được ghép tay bằng Chain trong cmd/admin/main.go.
+// Middleware wraps a handler with behavior that applies to every request.
 type Middleware func(http.Handler) http.Handler
 
-// Chain bọc h theo thứ tự ngược, nên Chain(h, A, B) chạy A trước rồi tới B.
+// Chain wraps h so that Chain(h, A, B) runs A first, then B, then h.
 func Chain(h http.Handler, mw ...Middleware) http.Handler {
 	for i := len(mw) - 1; i >= 0; i-- {
 		h = mw[i](h)
@@ -20,7 +18,7 @@ func Chain(h http.Handler, mw ...Middleware) http.Handler {
 	return h
 }
 
-// statusWriter nhớ lại status code đã ghi, vì http.ResponseWriter không cho đọc lại.
+// statusWriter records the status code, which http.ResponseWriter does not expose.
 type statusWriter struct {
 	http.ResponseWriter
 	status int
@@ -41,13 +39,15 @@ func (w *statusWriter) Write(b []byte) (int, error) {
 	return n, err
 }
 
-// Flush để SSE (mốc G3) đẩy được từng sự kiện ra ngay.
+// Flush passes through to the underlying writer; without it, server-sent events would sit in
+// the buffer behind the logger.
 func (w *statusWriter) Flush() {
 	if f, ok := w.ResponseWriter.(http.Flusher); ok {
 		f.Flush()
 	}
 }
 
+// Logger logs one line per request.
 func Logger(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -64,7 +64,7 @@ func Logger(log *slog.Logger) Middleware {
 	}
 }
 
-// Recover chặn panic của một request để không kéo sập cả tiến trình (Go không tự cô lập như PHP-FPM).
+// Recover turns a panic in one request into a 500 response instead of a crashed server.
 func Recover(log *slog.Logger) Middleware {
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

@@ -1,20 +1,15 @@
-// Package dashboard là một "tính năng" hoàn chỉnh: store (SQL do sqlc sinh) -> service (nghiệp vụ)
-// -> handler (HTTP). Mỗi mốc sau sẽ thêm một package cùng kiểu.
-//
-// Tương đương Laravel: service.go là Service class, handler.go là Controller, còn repository thì
-// không phải tự viết - struct Queries do sqlc sinh đã đóng vai trò đó.
+// Package dashboard serves the overview page: row counts, semesters and recent runs.
 package dashboard
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db/store"
 )
 
-// Store là interface **nhỏ**, khai báo ngay tại nơi dùng chứ không phải cạnh phần cài đặt.
-// Nhờ vậy service chỉ phụ thuộc đúng 3 câu truy vấn nó cần, và test thay bằng bản giả rất dễ -
-// khác với repository interface kiểu Laravel thường liệt kê sẵn mọi phương thức.
+// Store lists the queries this package needs. store.Queries satisfies it; tests use a fake.
 type Store interface {
 	DashboardCounts(ctx context.Context) (store.DashboardCountsRow, error)
 	ListSemesters(ctx context.Context) ([]store.Semester, error)
@@ -27,7 +22,7 @@ type Service struct {
 
 func NewService(s Store) *Service { return &Service{store: s} }
 
-// Card là một ô số liệu trên trang tổng quan.
+// Card is one number on the overview page.
 type Card struct {
 	Label string
 	Value int64
@@ -62,7 +57,7 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 
 	counts, err := s.store.DashboardCounts(ctx)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("count rows: %w", err)
 	}
 	out.Cards = []Card{
 		{"Học kỳ", counts.Semesters},
@@ -76,7 +71,7 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 
 	semesters, err := s.store.ListSemesters(ctx)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("list semesters: %w", err)
 	}
 	out.Semesters = make([]Semester, 0, len(semesters))
 	for _, r := range semesters {
@@ -88,7 +83,7 @@ func (s *Service) Overview(ctx context.Context) (Overview, error) {
 
 	runs, err := s.store.ListRecentRuns(ctx, 10)
 	if err != nil {
-		return out, err
+		return out, fmt.Errorf("list recent runs: %w", err)
 	}
 	out.Runs = make([]Run, 0, len(runs))
 	for _, r := range runs {
