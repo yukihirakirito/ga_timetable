@@ -95,8 +95,8 @@ Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
 Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
-**209 passed** cho Go (`cd admin && go test ./...`: 70 hàm test, phần còn lại là subtest), trong đó các test
-tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 68 ca: mỗi
+**225 passed** cho Go (`cd admin && go test ./...`: 74 hàm test, phần còn lại là subtest), trong đó các test
+tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 71 ca: mỗi
 thông báo lỗi DB phải do PostgreSQL thật sinh ra mới được tính.
 
 Kết quả đã đo, dữ liệu có 5% sinh viên học lại (phạt mềm, càng nhỏ càng tốt; mọi lịch GA đều 0 vi phạm cứng kể cả H10;
