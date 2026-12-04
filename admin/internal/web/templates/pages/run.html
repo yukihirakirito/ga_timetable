@@ -16,6 +16,9 @@
             </div>
             <div class="flex items-center gap-3">
                 <a href="/runs" class="text-sm text-slate-600 underline">Danh sách</a>
+                {{ if eq .Status "DONE" }}
+                    <a href="/runs/{{ .ID }}/conflicts" class="text-sm text-slate-600 underline">Kiểm tra trùng lịch</a>
+                {{ end }}
                 {{ if .CanCancel }}
                     <button hx-post="/runs/{{ .ID }}/cancel"
                             hx-confirm="Huỷ lần chạy #{{ .ID }}? Worker sẽ dừng ở thế hệ kế tiếp."

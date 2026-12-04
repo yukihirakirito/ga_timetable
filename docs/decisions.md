@@ -267,6 +267,17 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     2. Bảng tổng: mỗi hàng một đối tượng, cột 6 ngày × 12 tiết, tô màu theo môn, ô trùng tô đỏ.
     3. So sánh 2–4 đối tượng: đặt cạnh nhau hoặc chồng lên (tô đỏ tiết trùng, hiện tiết cùng rảnh).
     4. Kiểm tra trùng lịch bằng SQL trên dữ liệu thật, độc lập với GA: lớp, sinh viên, giảng viên, phòng.
+  - **Kiểm tra trùng lịch** (`/runs/{id}/conflicts`, `internal/timetable`): chỉ đọc `calendar_sessions` (lịch thật
+    theo ngày, gồm học bù) và bảng ghi danh, **không** đọc `run_violations`. Hai buổi trùng khi cùng ngày và khoảng
+    tiết giao nhau (tiết 1–3 và 4–6 chỉ chạm nhau, không trùng); mỗi cặp buổi đếm một lần. Sinh viên học mọi lớp-môn
+    của lớp mình trong học kỳ cộng `extra_enrollments`; trùng sinh viên **gom theo cặp buổi** kèm số sinh viên, nên
+    hai lớp-môn của một lớp trùng nhau là một dòng 35 sinh viên chứ không phải 35 dòng. Các loại không loại trừ
+    nhau: trùng lớp thì sinh viên của lớp đó cũng hiện ở loại sinh viên. Phòng `NULL` không tính là trùng phòng mà
+    đếm riêng thành "buổi chưa gán phòng". Số đếm **khác đơn vị** với `run_violations` (GA đo trên tuần mẫu; H1/H2
+    mỗi cặp buổi trong tuần một dòng, H10 chỉ tính cặp có buổi học thêm và không nhân số sinh viên, H3 là số buổi
+    không có phòng), nên trang đặt hai số cạnh nhau nhưng chỉ so được ở mức cùng bằng 0 / cùng khác 0. Mỗi loại
+    hiện tối đa 200 dòng chi tiết, phần tóm tắt vẫn đếm đủ. Trên `large` (run 34, 191 410 buổi-sinh viên) `EXPLAIN ANALYZE`
+    truy vấn sinh viên ~0,6 s (gồm phần đo đạc), tải cả trang ~0,4 s; run 1 và 34 ra 0 ở cả bốn loại (G6, 2026-12-04).
   - **Test:** database riêng `timetable_gotest_<package>` (Python dùng `timetable_test`). Mỗi package test
     có database riêng vì `go test ./...` chạy các package song song; dùng chung một database thì package này
     xoá database khi package kia đang dùng dở. Cùng lý do đó giữa các git worktree: mỗi worktree đặt

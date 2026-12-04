@@ -19,6 +19,7 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db/store"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/runs"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/snapshot"
+	"github.com/yukihirakirito/ga_timetable/admin/internal/timetable"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
@@ -86,6 +87,7 @@ func run(log *slog.Logger) error {
 	// The data check page uses the same validator as run creation, so it cannot report clean
 	// data that creating a run would then reject.
 	catalog.NewHandler(queries, catalog.NewChecker(queries, validator, renderer, log), renderer, log).Routes(mux)
+	timetable.NewHandler(timetable.NewService(queries), renderer, log).Routes(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,
