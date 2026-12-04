@@ -233,6 +233,55 @@ func probes() []probe {
 			},
 			stmt: `DELETE FROM rooms WHERE code = 'ZZ-ROOM'`},
 
+		// result tables referencing a section: migration 000005 turned these into RESTRICT so that
+		// deleting a section cannot quietly take part of a finished schedule with it. Each probe
+		// writes one result row only, because trigger order decides which of the three fires.
+		{constraint: "section_assignments_section_id_fkey", del: true,
+			setup: []string{
+				`INSERT INTO subjects (code, name, credits, room_type, department_id)
+				 SELECT 'ZZ-SUB', 'x', 3, 'THEORY', id FROM departments LIMIT 1`,
+				`INSERT INTO course_sections (semester_id, class_id, subject_id)
+				 SELECT sc.semester_id, sc.class_id, s.id FROM semester_classes sc, subjects s
+				 WHERE s.code = 'ZZ-SUB' LIMIT 1`,
+				newRun,
+				`INSERT INTO section_assignments (run_id, section_id, lecturer_id)
+				 SELECT r.id, cs.id, l.id
+				 FROM schedule_runs r, course_sections cs, subjects s, lecturers l
+				 WHERE cs.subject_id = s.id AND s.code = 'ZZ-SUB' ORDER BY r.id DESC, l.id LIMIT 1`,
+			},
+			stmt: `DELETE FROM course_sections
+			       WHERE subject_id = (SELECT id FROM subjects WHERE code = 'ZZ-SUB')`},
+		{constraint: "template_sessions_section_id_fkey", del: true,
+			setup: []string{
+				`INSERT INTO subjects (code, name, credits, room_type, department_id)
+				 SELECT 'ZZ-SUB', 'x', 3, 'THEORY', id FROM departments LIMIT 1`,
+				`INSERT INTO course_sections (semester_id, class_id, subject_id)
+				 SELECT sc.semester_id, sc.class_id, s.id FROM semester_classes sc, subjects s
+				 WHERE s.code = 'ZZ-SUB' LIMIT 1`,
+				newRun,
+				`INSERT INTO template_sessions (run_id, section_id, idx, day, start_period, length)
+				 SELECT r.id, cs.id, 0, 1, 1, 3
+				 FROM schedule_runs r, course_sections cs, subjects s
+				 WHERE cs.subject_id = s.id AND s.code = 'ZZ-SUB' ORDER BY r.id DESC LIMIT 1`,
+			},
+			stmt: `DELETE FROM course_sections
+			       WHERE subject_id = (SELECT id FROM subjects WHERE code = 'ZZ-SUB')`},
+		{constraint: "calendar_sessions_section_id_fkey", del: true,
+			setup: []string{
+				`INSERT INTO subjects (code, name, credits, room_type, department_id)
+				 SELECT 'ZZ-SUB', 'x', 3, 'THEORY', id FROM departments LIMIT 1`,
+				`INSERT INTO course_sections (semester_id, class_id, subject_id)
+				 SELECT sc.semester_id, sc.class_id, s.id FROM semester_classes sc, subjects s
+				 WHERE s.code = 'ZZ-SUB' LIMIT 1`,
+				newRun,
+				`INSERT INTO calendar_sessions (run_id, section_id, seq_no, date, start_period, length, lecturer_id)
+				 SELECT r.id, cs.id, 1, sm.start_date, 1, 3, l.id
+				 FROM schedule_runs r, course_sections cs, subjects s, semesters sm, lecturers l
+				 WHERE cs.subject_id = s.id AND s.code = 'ZZ-SUB' ORDER BY r.id DESC, l.id LIMIT 1`,
+			},
+			stmt: `DELETE FROM course_sections
+			       WHERE subject_id = (SELECT id FROM subjects WHERE code = 'ZZ-SUB')`},
+
 		// CHECK constraints
 		{constraint: "rooms_capacity_check",
 			stmt: `INSERT INTO rooms (code, room_type, capacity) VALUES ('ZZ-ROOM', 'THEORY', 0)`},

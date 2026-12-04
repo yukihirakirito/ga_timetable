@@ -251,6 +251,17 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     kiểm tra ngữ nghĩa) của việc tạo run, thay vì có bộ quy tắc cảnh báo riêng — nhờ vậy không có chuyện
     trang này báo sạch mà tạo run lại bị từ chối, và **G5 không cần làm lại phần cảnh báo thiếu GV/phòng**
     (G4, 2026-12-04).
+  - **Cấu hình học kỳ:** xoá một lớp-môn đã nằm trong một lần chạy lịch **bị chặn ở DB**: migration
+    `000005` đổi ba khoá ngoại `section_id` của `section_assignments`, `template_sessions` và
+    `calendar_sessions` từ `CASCADE` sang `RESTRICT`, rồi `internal/dberr` dịch lỗi đó thành câu dễ hiểu.
+    Chặn ở tầng Go thì đếm-rồi-xoá có kẽ hở (giữa hai câu lệnh một run khác kịp ghi vào) và chạy SQL tay
+    vẫn xoá sạch lịch mà không báo gì. Đo được: xoá **cả học kỳ** vẫn được, vì các cascade của một câu
+    DELETE chạy thành trigger sau câu lệnh, nên `semesters → schedule_runs` đã dọn ba bảng kết quả trước
+    khi lượt kiểm tra của RESTRICT tới. `extra_enrollments` giữ `CASCADE`: học thêm là dữ liệu đầu vào
+    chứ không phải kết quả, chỉ cần trang xác nhận xoá hiện trước số dòng sẽ mất.
+    Nút **sinh lớp-môn** từ `semester_classes` × `curriculum_items` **chỉ thêm cái thiếu**, không tự xoá
+    gì; những lớp-môn đang có nhưng không còn trong chương trình đào tạo được liệt kê riêng để người dùng
+    tự quyết từng dòng. Bấm lại nhiều lần ra cùng kết quả (G5, 2026-12-04).
   - **Xem lịch** (mốc cuối, quan trọng nhất): theo một run, chọn tuần mẫu hoặc tuần 1–15.
     1. Thời khoá biểu một đối tượng (lưới Thứ 2–7 × tiết 1–12): theo lớp, sinh viên, giảng viên, phòng, môn.
     2. Bảng tổng: mỗi hàng một đối tượng, cột 6 ngày × 12 tiết, tô màu theo môn, ô trùng tô đỏ.
@@ -298,5 +309,7 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
   - `000003_runs_and_results`: job, tiến độ, phân công, tuần mẫu, lịch thật, vi phạm.
   - `000004_students`: `students`, `extra_enrollments` (chỉ lưu phần học thêm); bỏ `student_classes.size`.
     "Không học thêm lớp-môn của chính lớp mình" kiểm tra ở tầng ứng dụng và `validate.py` (CHECK không so được hai bảng).
+  - `000005_protect_scheduled_sections`: ba bảng kết quả trỏ tới `course_sections` bằng
+    `ON DELETE RESTRICT` thay cho `CASCADE`.
   - Ràng buộc nào kiểm tra được trên một dòng thì đặt CHECK ở DB (H8, quy tắc quy đổi TC, ngày học không phải Chủ nhật).
     Ràng buộc chồng giờ (H1–H3) **không** đặt ở DB, vì lịch còn vi phạm vẫn phải lưu được.

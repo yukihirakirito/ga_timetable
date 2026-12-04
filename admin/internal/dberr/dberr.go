@@ -190,6 +190,20 @@ var rules = map[string]rule{
 		del: "Không xoá được phòng này: còn lịch đã xếp dùng phòng (xoá lần chạy đó trước)",
 	},
 
+	// Migration 000005 made these three RESTRICT instead of CASCADE, so deleting a section that a
+	// finished run covers no longer wipes part of that schedule in silence. All three carry the same
+	// text on purpose: whichever one fires is up to trigger order, so the user must not get a
+	// different sentence depending on which table Postgres happened to check first.
+	"section_assignments_section_id_fkey": {
+		del: "Không xoá được lớp-môn này: đã có lần chạy lịch xếp cho nó (xoá lần chạy đó trước)",
+	},
+	"template_sessions_section_id_fkey": {
+		del: "Không xoá được lớp-môn này: đã có lần chạy lịch xếp cho nó (xoá lần chạy đó trước)",
+	},
+	"calendar_sessions_section_id_fkey": {
+		del: "Không xoá được lớp-môn này: đã có lần chạy lịch xếp cho nó (xoá lần chạy đó trước)",
+	},
+
 	// CHECK constraints
 	"rooms_capacity_check":                 {field: "capacity", save: "Sức chứa phải lớn hơn 0"},
 	"lecturers_max_periods_per_week_check": {field: "max_periods_per_week", save: "Tải tối đa phải từ 1 đến 72 tiết mỗi tuần"},
