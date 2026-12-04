@@ -239,9 +239,14 @@ var rules = map[string]rule{
 	},
 
 	// semester tables, listed now so the table covers every constraint
-	"semester_classes_pkey":  {field: "class_id", save: "Lớp này đã nằm trong học kỳ"},
-	"semester_holidays_pkey": {field: "date", save: "Ngày lễ này đã có trong học kỳ"},
-	"course_sections_uq":     {field: "subject_id", save: "Lớp này đã có lớp-môn của môn đó"},
+	"semester_classes_pkey":              {field: "class_id", save: "Lớp này đã nằm trong học kỳ"},
+	"semester_holidays_pkey":             {field: "date", save: "Ngày lễ này đã có trong học kỳ"},
+	"course_sections_uq":                 {field: "subject_id", save: "Lớp này đã có lớp-môn của môn đó"},
+	"semester_holidays_semester_id_fkey": {field: "semester_id", save: "Học kỳ không tồn tại (có thể vừa bị xoá)"},
+	"semester_classes_semester_id_fkey":  {field: "semester_id", save: "Học kỳ không tồn tại (có thể vừa bị xoá)"},
+	// Sections are generated from semester_classes, so this fires only when a class leaves the
+	// semester while its sections are being generated. Removing the class cascades, never fails.
+	"course_sections_semester_class_fk": {field: "class_id", save: "Lớp này không còn nằm trong học kỳ"},
 	"semester_classes_term_no_check": {
 		field: "term_no",
 		save:  "Kỳ đào tạo phải từ 1 trở lên",

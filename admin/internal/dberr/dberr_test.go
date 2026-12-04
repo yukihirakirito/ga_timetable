@@ -322,6 +322,18 @@ func probes() []probe {
 			       SELECT id, 1, 5, 3, 'UNAVAILABLE' FROM lecturers LIMIT 1`},
 
 		// semester tables
+		{constraint: "semester_holidays_semester_id_fkey",
+			stmt: fmt.Sprintf(`INSERT INTO semester_holidays (semester_id, date, name) VALUES (%d, '2026-11-20', 'x')`, badID)},
+		{constraint: "semester_classes_semester_id_fkey",
+			stmt: fmt.Sprintf(`INSERT INTO semester_classes (semester_id, class_id, term_no)
+			                   SELECT %d, id, 1 FROM student_classes LIMIT 1`, badID)},
+		{constraint: "course_sections_semester_class_fk",
+			setup: []string{
+				`INSERT INTO student_classes (code, major_id) SELECT 'ZZ-CLS', id FROM majors LIMIT 1`,
+			},
+			stmt: `INSERT INTO course_sections (semester_id, class_id, subject_id)
+			       SELECT sm.id, c.id, s.id FROM semesters sm, student_classes c, subjects s
+			       WHERE c.code = 'ZZ-CLS' LIMIT 1`},
 		{constraint: "semester_classes_term_no_check",
 			stmt: `INSERT INTO semester_classes (semester_id, class_id, term_no)
 			       SELECT s.id, c.id, 0 FROM semesters s, student_classes c LIMIT 1`},

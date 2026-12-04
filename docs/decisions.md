@@ -262,6 +262,14 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     Nút **sinh lớp-môn** từ `semester_classes` × `curriculum_items` **chỉ thêm cái thiếu**, không tự xoá
     gì; những lớp-môn đang có nhưng không còn trong chương trình đào tạo được liệt kê riêng để người dùng
     tự quyết từng dòng. Bấm lại nhiều lần ra cùng kết quả (G5, 2026-12-04).
+  - **Học kỳ và ngày lễ** (`internal/semesters`): ngày kết thúc để trống thì lấy Thứ 7 của tuần thi cuối
+    (sớm nhất mà `semesters_length_ck` chấp nhận). Ngày lễ phải nằm trong học kỳ và **không** được là Chủ
+    nhật (Chủ nhật vốn không có lịch học, khai báo nghỉ chỉ gây hiểu lầm). Điều kiện "nằm trong học kỳ"
+    được kiểm tra cả trong chính câu INSERT ngày lễ và câu UPDATE học kỳ (sửa ngày mà để ngày lễ rơi ra
+    ngoài thì bị từ chối, liệt kê các ngày lễ vướng), nên hai thao tác đồng thời không lách được.
+    Học kỳ có run **đang công bố** thì không xoá được (câu báo: bỏ công bố trước); G5 chỉ đọc
+    `published_run_id`, việc công bố thuộc G6. Trang xác nhận xoá đếm trước những gì mất theo cascade
+    (G5, 2026-12-04).
   - **Xem lịch** (mốc cuối, quan trọng nhất): theo một run, chọn tuần mẫu hoặc tuần 1–15.
     1. Thời khoá biểu một đối tượng (lưới Thứ 2–7 × tiết 1–12): theo lớp, sinh viên, giảng viên, phòng, môn.
     2. Bảng tổng: mỗi hàng một đối tượng, cột 6 ngày × 12 tiết, tô màu theo môn, ô trùng tô đỏ.

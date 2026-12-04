@@ -1,0 +1,55 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không đọc được dữ liệu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+
+    <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+        <p class="max-w-2xl text-sm text-slate-600">
+            Mỗi học kỳ gồm ngày học, ngày lễ, các lớp tham gia (kèm kỳ đào tạo) và lớp-môn sinh từ chương trình đào tạo.
+            Lần chạy xếp lịch chụp lại dữ liệu lúc tạo, nên sửa học kỳ chỉ ảnh hưởng các lần chạy sau.
+        </p>
+        <a href="/semesters/new" class="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+            Thêm học kỳ
+        </a>
+    </div>
+
+    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <table class="w-full text-sm">
+            <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+                <th class="px-4 py-2 font-medium">Học kỳ</th>
+                <th class="px-4 py-2 font-medium">Từ ngày</th>
+                <th class="px-4 py-2 font-medium">Đến ngày</th>
+                <th class="px-4 py-2 font-medium">Tuần</th>
+                <th class="px-4 py-2 text-right font-medium">Lớp</th>
+                <th class="px-4 py-2 text-right font-medium">Lớp-môn</th>
+                <th class="px-4 py-2 text-right font-medium">Lần chạy</th>
+                <th class="px-4 py-2 font-medium">Công bố</th>
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+            {{ range .Semesters }}
+                <tr class="hover:bg-slate-50">
+                    <td class="px-4 py-2 font-medium">
+                        <a href="/semesters/{{ .ID }}" class="text-slate-900 underline decoration-slate-300 hover:decoration-slate-900">{{ .Name }}</a>
+                    </td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ date .Start }}</td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ date .End }}</td>
+                    <td class="px-4 py-2 tabular-nums text-slate-600">{{ .StudyWeeks }} học + {{ .ExamWeeks }} thi</td>
+                    <td class="px-4 py-2 text-right tabular-nums text-slate-600">{{ .Classes }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums text-slate-600">{{ .Sections }}</td>
+                    <td class="px-4 py-2 text-right tabular-nums text-slate-600">{{ .Runs }}</td>
+                    <td class="px-4 py-2 text-slate-600">
+                        {{ if .PublishedID }}<a href="/runs/{{ .PublishedID }}" class="underline decoration-slate-300">#{{ .PublishedID }}</a>{{ else }}—{{ end }}
+                    </td>
+                </tr>
+            {{ else }}
+                <tr><td colspan="8" class="px-4 py-6 text-center text-slate-400">Chưa có học kỳ nào</td></tr>
+            {{ end }}
+            </tbody>
+        </table>
+    </div>
+{{ end }}

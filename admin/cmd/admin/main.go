@@ -18,6 +18,7 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db/store"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/runs"
+	"github.com/yukihirakirito/ga_timetable/admin/internal/semesters"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/snapshot"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
@@ -83,6 +84,7 @@ func run(log *slog.Logger) error {
 	})
 	dashboard.NewHandler(dashboard.NewService(queries), renderer).Routes(mux)
 	runs.NewHandler(runs.NewService(queries, paramsSchema, validator), renderer, log).Routes(mux)
+	semesters.NewHandler(semesters.NewService(queries), renderer, log).Routes(mux)
 	// The data check page uses the same validator as run creation, so it cannot report clean
 	// data that creating a run would then reject.
 	catalog.NewHandler(queries, catalog.NewChecker(queries, validator, renderer, log), renderer, log).Routes(mux)

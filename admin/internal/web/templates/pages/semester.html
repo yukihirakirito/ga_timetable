@@ -1,0 +1,103 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+    {{ if .Message }}
+        <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{{ .Message }}</div>
+    {{ end }}
+
+    {{ with .Semester }}
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <a href="/semesters" class="text-xs text-slate-500 hover:underline">← Danh sách học kỳ</a>
+            <div class="flex items-center gap-2">
+                <a href="/semesters/{{ .ID }}/edit" class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm text-slate-700 hover:bg-slate-50">Sửa</a>
+                <a href="/semesters/{{ .ID }}/delete" class="rounded-md border border-rose-300 bg-white px-3 py-1.5 text-sm text-rose-700 hover:bg-rose-50">Xoá</a>
+            </div>
+        </div>
+
+        <section class="mb-6 grid max-w-5xl gap-3 sm:grid-cols-3 lg:grid-cols-6">
+            <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="text-xs text-slate-500">Từ ngày</div>
+                <div class="mt-1 text-sm font-medium tabular-nums text-slate-900">{{ date .Start }}</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="text-xs text-slate-500">Đến ngày</div>
+                <div class="mt-1 text-sm font-medium tabular-nums text-slate-900">{{ date .End }}</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="text-xs text-slate-500">Tuần</div>
+                <div class="mt-1 text-sm font-medium tabular-nums text-slate-900">{{ .StudyWeeks }} học + {{ .ExamWeeks }} thi</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="text-xs text-slate-500">Lớp</div>
+                <div class="mt-1 text-sm font-medium tabular-nums text-slate-900">{{ .Classes }}</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="text-xs text-slate-500">Lớp-môn</div>
+                <div class="mt-1 text-sm font-medium tabular-nums text-slate-900">{{ .Sections }}</div>
+            </div>
+            <div class="rounded-lg border border-slate-200 bg-white p-3">
+                <div class="text-xs text-slate-500">Lần chạy</div>
+                <div class="mt-1 text-sm font-medium tabular-nums text-slate-900">
+                    <a href="/runs?semester={{ .ID }}" class="underline decoration-slate-300 hover:decoration-slate-900">{{ .Runs }}</a>
+                    {{ if .PublishedID }}<span class="ml-1 text-xs font-normal text-emerald-700">công bố #{{ .PublishedID }}</span>{{ end }}
+                </div>
+            </div>
+        </section>
+    {{ end }}
+
+    <div class="grid max-w-5xl gap-6 lg:grid-cols-3">
+        <section class="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-2">
+            <h2 class="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                Ngày lễ
+            </h2>
+            <ul class="divide-y divide-slate-100">
+                {{ $id := .Semester.ID }}
+                {{ range .Holidays }}
+                    <li class="flex items-center justify-between gap-3 px-4 py-2">
+                        <span class="min-w-0">
+                            <span class="text-sm tabular-nums text-slate-900">{{ .Weekday }}, {{ date .Date }}</span>
+                            <span class="ml-2 text-sm text-slate-700">{{ .Name }}</span>
+                            <span class="ml-2 text-xs text-slate-500">{{ .Week }}</span>
+                        </span>
+                        <form method="post" action="/semesters/{{ $id }}/holidays/remove" class="shrink-0">
+                            <input type="hidden" name="date" value="{{ .Date.Format "2006-01-02" }}">
+                            <button type="submit" class="text-xs text-rose-600 hover:underline">bỏ</button>
+                        </form>
+                    </li>
+                {{ else }}
+                    <li class="px-4 py-6 text-center text-sm text-slate-400">Chưa có ngày lễ nào</li>
+                {{ end }}
+            </ul>
+        </section>
+
+        <section class="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 class="text-sm font-semibold text-slate-900">Thêm ngày lễ</h2>
+            {{ $fe := .HolidayErrors }}
+            <form method="post" action="/semesters/{{ .Semester.ID }}/holidays" class="mt-2 space-y-2">
+                <div>
+                    <label for="date" class="block text-xs font-medium text-slate-600">Ngày</label>
+                    <input type="date" id="date" name="date" value="{{ .HolidayForm.Date }}" required
+                           min="{{ .Semester.Start.Format "2006-01-02" }}" max="{{ .Semester.End.Format "2006-01-02" }}"
+                           class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm {{ if index $fe "date" }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+                    {{ with index $fe "date" }}<p class="mt-0.5 text-xs font-medium text-rose-600">{{ . }}</p>{{ end }}
+                </div>
+                <div>
+                    <label for="name" class="block text-xs font-medium text-slate-600">Tên</label>
+                    <input type="text" id="name" name="name" value="{{ .HolidayForm.Name }}" required
+                           class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm {{ if index $fe "name" }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+                    {{ with index $fe "name" }}<p class="mt-0.5 text-xs font-medium text-rose-600">{{ . }}</p>{{ end }}
+                </div>
+                <button type="submit" class="w-full rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                    Thêm
+                </button>
+            </form>
+            <p class="mt-2 text-xs leading-relaxed text-slate-500">
+                Buổi học rơi vào ngày lễ được dời sang tuần kế tiếp theo đúng tuần mẫu. Nghỉ nhiều ngày thì thêm từng ngày.
+            </p>
+        </section>
+    </div>
+{{ end }}

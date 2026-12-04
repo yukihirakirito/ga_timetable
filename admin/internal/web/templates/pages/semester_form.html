@@ -1,0 +1,53 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+    {{ if .Errors }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Chưa lưu được</div>
+            <ul class="mt-1 list-inside list-disc space-y-0.5 text-rose-700">
+                {{ range .Errors }}<li>{{ . }}</li>{{ end }}
+            </ul>
+        </div>
+    {{ end }}
+
+    <div class="mb-4">
+        {{ if .ID }}
+            <a href="/semesters/{{ .ID }}" class="text-xs text-slate-500 hover:underline">← Học kỳ</a>
+        {{ else }}
+            <a href="/semesters" class="text-xs text-slate-500 hover:underline">← Danh sách học kỳ</a>
+        {{ end }}
+    </div>
+
+    <form method="post" action="{{ if .ID }}/semesters/{{ .ID }}{{ else }}/semesters{{ end }}" class="max-w-3xl space-y-4">
+        <section class="rounded-lg border border-slate-200 bg-white p-4">
+            <div class="grid gap-4 sm:grid-cols-2">
+                {{ range .Fields }}{{ template "semester_field" . }}{{ end }}
+            </div>
+        </section>
+
+        <div class="flex items-center gap-3">
+            <button type="submit" class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                {{ if .ID }}Lưu thay đổi{{ else }}Thêm học kỳ{{ end }}
+            </button>
+            <a href="{{ if .ID }}/semesters/{{ .ID }}{{ else }}/semesters{{ end }}" class="text-sm text-slate-600 underline">Huỷ</a>
+        </div>
+    </form>
+{{ end }}
+
+{{ define "semester_field" }}
+    <div{{ if .Wide }} class="sm:col-span-2"{{ end }}>
+        <label for="{{ .Name }}" class="block text-sm font-medium text-slate-700">
+            {{ .Label }}
+            {{ if .Optional }}<span class="font-normal text-slate-400">(tuỳ chọn)</span>{{ end }}
+        </label>
+        <input type="{{ .Type }}" id="{{ .Name }}" name="{{ .Name }}" value="{{ .Value }}" {{ if not .Optional }}required{{ end }}
+               class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm tabular-nums {{ if .Error }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+        <p class="mt-0.5 text-xs {{ if .Error }}font-medium text-rose-600{{ else }}text-slate-500{{ end }}">
+            {{ if .Error }}{{ .Error }}{{ else }}{{ .Hint }}{{ end }}
+        </p>
+    </div>
+{{ end }}
