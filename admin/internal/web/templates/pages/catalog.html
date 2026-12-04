@@ -1,0 +1,44 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không đọc được dữ liệu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+
+    <p class="mb-6 max-w-3xl text-sm text-slate-600">
+        Dữ liệu dùng chung cho mọi học kỳ. Sửa ở đây <strong>không</strong> làm đổi lịch đã xếp:
+        mỗi lần chạy giữ một bản <code class="rounded bg-slate-100 px-1">input_snapshot</code> đóng băng
+        của riêng nó.
+    </p>
+
+    <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {{ range .Resources }}
+            <a href="/catalog/{{ .Slug }}"
+               class="group rounded-lg border border-slate-200 bg-white p-4 hover:border-slate-400">
+                <div class="flex items-baseline justify-between gap-2">
+                    <span class="text-sm font-semibold text-slate-900 group-hover:underline">{{ .Plural }}</span>
+                    {{ if .ReadOnly }}
+                        <span class="rounded bg-slate-100 px-1.5 py-0.5 text-xs text-slate-500">chỉ xem</span>
+                    {{ end }}
+                </div>
+                {{ if .Note }}<p class="mt-1 text-xs leading-relaxed text-slate-500">{{ .Note }}</p>{{ end }}
+                {{ if .Related }}
+                    <p class="mt-2 text-xs text-slate-400">
+                        Kèm:
+                        {{ range $i, $r := .Related }}{{ if $i }}, {{ end }}{{ $r.Label }}{{ end }}
+                    </p>
+                {{ end }}
+            </a>
+        {{ end }}
+
+        <a href="/catalog/check"
+           class="group rounded-lg border border-dashed border-slate-300 bg-slate-50 p-4 hover:border-slate-400">
+            <div class="text-sm font-semibold text-slate-900 group-hover:underline">Kiểm tra dữ liệu</div>
+            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                Chạy đúng bộ kiểm tra của lúc tạo lần chạy: dựng snapshot rồi soát ràng buộc.
+                Dùng sau khi sửa danh mục.
+            </p>
+        </a>
+    </div>
+{{ end }}

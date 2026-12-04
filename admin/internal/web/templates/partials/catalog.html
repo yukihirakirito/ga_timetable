@@ -1,0 +1,21 @@
+{{/* Phần đầu trang dùng chung cho ba màn hình quan hệ của danh mục (môn giảng viên dạy được,
+     khung giờ, chương trình đào tạo, học thêm). */}}
+{{ define "relation_header" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+    {{ if .Message }}
+        <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            {{ .Message }}
+        </div>
+    {{ end }}
+
+    <div class="mb-4 max-w-3xl">
+        <a href="{{ .OwnerBack }}" class="text-xs text-slate-500 hover:underline">← {{ .OwnerTitle }}</a>
+        <h2 class="mt-1 text-sm font-semibold text-slate-900">{{ .Heading }}</h2>
+        {{ if .Intro }}<p class="mt-1 text-sm leading-relaxed text-slate-600">{{ .Intro }}</p>{{ end }}
+    </div>
+{{ end }}

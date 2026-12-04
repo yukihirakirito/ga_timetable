@@ -1,0 +1,99 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không làm được việc vừa yêu cầu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+
+    <div class="mb-4 flex flex-wrap items-start justify-between gap-3">
+        <div class="max-w-3xl">
+            <a href="/catalog" class="text-xs text-slate-500 hover:underline">← Danh mục</a>
+            {{ if .Resource.Note }}
+                <p class="mt-1 text-sm leading-relaxed text-slate-600">{{ .Resource.Note }}</p>
+            {{ end }}
+        </div>
+        {{ if not .Resource.ReadOnly }}
+            <a href="/catalog/{{ .Resource.Slug }}/new"
+               class="shrink-0 rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                Thêm {{ .Resource.Title }}
+            </a>
+        {{ end }}
+    </div>
+
+    {{ if .Resource.Paged }}
+        <form method="get" action="/catalog/{{ .Resource.Slug }}"
+              hx-get="/catalog/{{ .Resource.Slug }}" hx-target="#table" hx-trigger="submit, input from:find input[name=q] delay:300ms"
+              class="mb-3 flex items-center gap-2">
+            <input type="search" name="q" value="{{ .Search }}" placeholder="Tìm theo mã hoặc tên"
+                   class="w-full max-w-sm rounded-md border border-slate-300 px-3 py-1.5 text-sm">
+            <noscript><button type="submit" class="rounded-md border border-slate-300 px-3 py-1.5 text-sm">Tìm</button></noscript>
+        </form>
+    {{ end }}
+
+    <div id="table">{{ template "table" . }}</div>
+{{ end }}
+
+{{ define "table" }}
+    <div class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+        <table class="w-full text-sm">
+            <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+            <tr>
+                {{ range .Resource.Columns }}
+                    <th class="px-4 py-2 font-medium {{ if .Num }}text-right{{ end }}">{{ .Title }}</th>
+                {{ end }}
+                {{ if not .Resource.ReadOnly }}<th class="px-4 py-2"></th>{{ end }}
+            </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+            {{ $res := .Resource }}
+            {{ range .Page.Rows }}
+                <tr class="hover:bg-slate-50">
+                    {{ range .Cells }}
+                        <td class="px-4 py-2 {{ .Class }}">{{ .Text }}</td>
+                    {{ end }}
+                    {{ if not $res.ReadOnly }}
+                        <td class="px-4 py-2 text-right whitespace-nowrap">
+                            <a href="/catalog/{{ $res.Slug }}/{{ .ID }}/edit"
+                               class="text-slate-600 underline decoration-slate-300 hover:text-slate-900">Sửa</a>
+                        </td>
+                    {{ end }}
+                </tr>
+            {{ else }}
+                <tr>
+                    <td colspan="9" class="px-4 py-6 text-center text-slate-400">
+                        {{ if .Search }}Không có dòng nào khớp “{{ .Search }}”{{ else }}Chưa có dòng nào{{ end }}
+                    </td>
+                </tr>
+            {{ end }}
+            </tbody>
+        </table>
+    </div>
+
+    {{ if .Resource.Paged }}
+        <div class="mt-3 flex items-center justify-between text-xs text-slate-500">
+            <span>
+                {{ if .Page.Total }}
+                    Dòng {{ .Page.From }}–{{ .Page.To }} trong {{ .Page.Total }}
+                {{ else }}0 dòng{{ end }}
+            </span>
+            <span class="flex items-center gap-2">
+                {{ if .Page.HasPrev }}
+                    <a href="/catalog/{{ .Resource.Slug }}?q={{ .Search }}&page={{ .Page.PrevPage }}"
+                       hx-get="/catalog/{{ .Resource.Slug }}?q={{ .Search }}&page={{ .Page.PrevPage }}"
+                       hx-target="#table"
+                       class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50">← Trước</a>
+                {{ end }}
+                <span>Trang {{ .Page.Page }} / {{ .Page.Pages }}</span>
+                {{ if .Page.HasNext }}
+                    <a href="/catalog/{{ .Resource.Slug }}?q={{ .Search }}&page={{ .Page.NextPage }}"
+                       hx-get="/catalog/{{ .Resource.Slug }}?q={{ .Search }}&page={{ .Page.NextPage }}"
+                       hx-target="#table"
+                       class="rounded border border-slate-300 bg-white px-2 py-1 hover:bg-slate-50">Sau →</a>
+                {{ end }}
+            </span>
+        </div>
+    {{ else }}
+        <p class="mt-3 text-xs text-slate-500">{{ .Page.Total }} dòng</p>
+    {{ end }}
+{{ end }}

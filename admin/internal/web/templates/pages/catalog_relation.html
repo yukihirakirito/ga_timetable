@@ -1,0 +1,60 @@
+{{ define "content" }}
+    {{ template "relation_header" . }}
+
+    <div class="grid max-w-5xl gap-6 lg:grid-cols-3">
+        <div class="space-y-4 lg:col-span-2">
+            {{ range .Groups }}
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    <h2 class="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                        {{ .Title }}
+                    </h2>
+                    <ul class="divide-y divide-slate-100">
+                        {{ $base := $.Base }}
+                        {{ range .Items }}
+                            <li class="flex items-center justify-between gap-3 px-4 py-2">
+                                <span class="min-w-0">
+                                    <span class="text-sm text-slate-900">{{ .Title }}</span>
+                                    {{ if .Note }}<span class="ml-2 text-xs text-slate-500">{{ .Note }}</span>{{ end }}
+                                </span>
+                                <form method="post" action="{{ $base }}/remove" class="shrink-0">
+                                    {{ if $.ShowSlot }}
+                                        <input type="hidden" name="slot_id" value="{{ .Key }}">
+                                    {{ else if .Key2 }}
+                                        <input type="hidden" name="subject_id" value="{{ .Key }}">
+                                        <input type="hidden" name="term_no" value="{{ .Key2 }}">
+                                    {{ else }}
+                                        <input type="hidden" name="{{ $.RemoveField }}" value="{{ .Key }}">
+                                    {{ end }}
+                                    <button type="submit" class="text-xs text-rose-600 hover:underline">bỏ</button>
+                                </form>
+                            </li>
+                        {{ else }}
+                            <li class="px-4 py-6 text-center text-sm text-slate-400">Chưa có dòng nào</li>
+                        {{ end }}
+                    </ul>
+                </section>
+            {{ end }}
+        </div>
+
+        <section class="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 class="text-sm font-semibold text-slate-900">Thêm</h2>
+            <form method="post" action="{{ .Base }}" class="mt-2 space-y-2">
+                <select name="{{ .RemoveField }}" required
+                        class="w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                    <option value="">— chọn —</option>
+                    {{ range .Options }}
+                        <option value="{{ .Value }}">{{ .Label }}</option>
+                    {{ end }}
+                </select>
+                <button type="submit"
+                        class="w-full rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                    Thêm
+                </button>
+            </form>
+            {{ if .AddNote }}<p class="mt-2 text-xs leading-relaxed text-slate-500">{{ .AddNote }}</p>{{ end }}
+            {{ if not .Options }}
+                <p class="mt-2 text-xs text-amber-700">Không còn lựa chọn nào phù hợp.</p>
+            {{ end }}
+        </section>
+    </div>
+{{ end }}

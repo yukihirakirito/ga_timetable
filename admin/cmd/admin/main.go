@@ -15,6 +15,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/yukihirakirito/ga_timetable/admin/internal/catalog"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/config"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/dashboard"
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db"
@@ -85,6 +86,9 @@ func run(log *slog.Logger) error {
 	})
 	dashboard.NewHandler(dashboard.NewService(queries), renderer).Routes(mux)
 	runs.NewHandler(runs.NewService(queries, paramsSchema, validator), renderer, log).Routes(mux)
+	// Trang kiểm tra dữ liệu dùng lại đúng validator của việc tạo run, nên không có chuyện nó
+	// báo sạch mà tạo run lại bị từ chối.
+	catalog.NewHandler(queries, catalog.NewChecker(queries, validator, renderer, log), renderer, log).Routes(mux)
 
 	srv := &http.Server{
 		Addr:              cfg.Addr,

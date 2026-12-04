@@ -1,0 +1,65 @@
+{{ define "content" }}
+    {{ template "relation_header" . }}
+
+    <div class="grid max-w-5xl gap-6 lg:grid-cols-3">
+        <div class="space-y-4 lg:col-span-2">
+            {{ $base := .Base }}
+            {{ range .Groups }}
+                <section class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                    <h2 class="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                        {{ .Title }}
+                    </h2>
+                    <ul class="divide-y divide-slate-100">
+                        {{ range .Items }}
+                            <li class="flex items-center justify-between gap-3 px-4 py-2">
+                                <span class="min-w-0">
+                                    <span class="text-sm text-slate-900">{{ .Title }}</span>
+                                    <span class="ml-2 text-xs text-slate-500">{{ .Note }}</span>
+                                </span>
+                                <form method="post" action="{{ $base }}/remove" class="shrink-0">
+                                    <input type="hidden" name="subject_id" value="{{ .Key }}">
+                                    <input type="hidden" name="term_no" value="{{ .Key2 }}">
+                                    <button type="submit" class="text-xs text-rose-600 hover:underline">bỏ</button>
+                                </form>
+                            </li>
+                        {{ end }}
+                    </ul>
+                </section>
+            {{ else }}
+                <section class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-400">
+                    Chương trình đào tạo còn trống: ngành này chưa sinh được lớp-môn nào
+                </section>
+            {{ end }}
+        </div>
+
+        <section class="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 class="text-sm font-semibold text-slate-900">Thêm môn vào kỳ</h2>
+            <form method="post" action="{{ .Base }}" class="mt-2 space-y-2">
+                <div>
+                    <label for="term_no" class="block text-xs font-medium text-slate-600">Kỳ đào tạo</label>
+                    <select id="term_no" name="term_no" required
+                            class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                        {{ range .Terms }}
+                            <option value="{{ .Value }}">{{ .Label }}</option>
+                        {{ end }}
+                    </select>
+                </div>
+                <div>
+                    <label for="subject_id" class="block text-xs font-medium text-slate-600">Môn học</label>
+                    <select id="subject_id" name="subject_id" required
+                            class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                        <option value="">— chọn —</option>
+                        {{ range .Options }}
+                            <option value="{{ .Value }}">{{ .Label }}</option>
+                        {{ end }}
+                    </select>
+                </div>
+                <button type="submit"
+                        class="w-full rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                    Thêm
+                </button>
+            </form>
+            {{ if .AddNote }}<p class="mt-2 text-xs leading-relaxed text-slate-500">{{ .AddNote }}</p>{{ end }}
+        </section>
+    </div>
+{{ end }}

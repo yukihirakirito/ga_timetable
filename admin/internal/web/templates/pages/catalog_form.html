@@ -1,0 +1,108 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+    {{ if .Errors }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Chưa lưu được</div>
+            <ul class="mt-1 list-inside list-disc space-y-0.5 text-rose-700">
+                {{ range .Errors }}<li>{{ . }}</li>{{ end }}
+            </ul>
+        </div>
+    {{ end }}
+
+    <div class="mb-4">
+        <a href="/catalog/{{ .Resource.Slug }}" class="text-xs text-slate-500 hover:underline">
+            ← {{ .Resource.Plural }}
+        </a>
+    </div>
+
+    <div class="grid max-w-5xl gap-6 lg:grid-cols-3">
+        <form method="post" action="{{ .Action }}" class="space-y-4 lg:col-span-2">
+            <section class="rounded-lg border border-slate-200 bg-white p-4">
+                <div class="grid gap-4 sm:grid-cols-2">
+                    {{ range .Fields }}
+                        <div{{ if eq .Kind "text" }} class="sm:col-span-2"{{ end }}>
+                            <label for="{{ .Name }}" class="block text-sm font-medium text-slate-700">
+                                {{ .Label }}
+                                {{ if not .Required }}<span class="font-normal text-slate-400">(tuỳ chọn)</span>{{ end }}
+                            </label>
+
+                            {{ if eq .Kind "select" }}
+                                <select id="{{ .Name }}" name="{{ .Name }}" {{ if .Required }}required{{ end }}
+                                        {{ if .Locked }}disabled{{ end }}
+                                        class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm {{ if .Error }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+                                    <option value="">— chọn —</option>
+                                    {{ $v := .Value }}
+                                    {{ range .Options }}
+                                        <option value="{{ .Value }}" {{ if eq .Value $v }}selected{{ end }}>{{ .Label }}</option>
+                                    {{ end }}
+                                </select>
+                            {{ else if eq .Kind "int" }}
+                                <input type="number" id="{{ .Name }}" name="{{ .Name }}" value="{{ .Value }}"
+                                       {{ if .Required }}required{{ end }} {{ if .Locked }}readonly{{ end }}
+                                       {{ if .Min }}min="{{ .Min }}"{{ end }}{{ if .Max }} max="{{ .Max }}"{{ end }}
+                                       class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm tabular-nums {{ if .Error }}border-rose-400 bg-rose-50{{ else if .Locked }}border-slate-200 bg-slate-50 text-slate-500{{ else }}border-slate-300{{ end }}">
+                            {{ else }}
+                                <input type="text" id="{{ .Name }}" name="{{ .Name }}" value="{{ .Value }}"
+                                       {{ if .Required }}required{{ end }} {{ if .Locked }}readonly{{ end }}
+                                       class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm {{ if .Error }}border-rose-400 bg-rose-50{{ else if .Locked }}border-slate-200 bg-slate-50 text-slate-500{{ else }}border-slate-300{{ end }}">
+                            {{ end }}
+
+                            <p class="mt-0.5 text-xs {{ if .Error }}font-medium text-rose-600{{ else }}text-slate-500{{ end }}">
+                                {{ if .Error }}{{ .Error }}{{ else if .Locked }}Không sửa được sau khi tạo{{ else }}{{ .Hint }}{{ end }}
+                            </p>
+                        </div>
+                    {{ end }}
+                </div>
+            </section>
+
+            <div class="flex items-center gap-3">
+                <button type="submit"
+                        class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                    {{ if .Editing }}Lưu thay đổi{{ else }}Thêm {{ .Resource.Title }}{{ end }}
+                </button>
+                <a href="/catalog/{{ .Resource.Slug }}" class="text-sm text-slate-600 underline">Huỷ</a>
+            </div>
+        </form>
+
+        {{ if .Editing }}
+            <div class="space-y-4">
+                {{ if .Related }}
+                    <section class="rounded-lg border border-slate-200 bg-white p-4">
+                        <h2 class="mb-2 text-sm font-semibold text-slate-900">Dữ liệu liên quan</h2>
+                        <ul class="space-y-3">
+                            {{ range .Related }}
+                                <li>
+                                    <a href="{{ .Path }}" class="text-sm font-medium text-slate-900 underline decoration-slate-300 hover:decoration-slate-900">
+                                        {{ .Label }} →
+                                    </a>
+                                    {{ if .Note }}<p class="mt-0.5 text-xs leading-relaxed text-slate-500">{{ .Note }}</p>{{ end }}
+                                </li>
+                            {{ end }}
+                        </ul>
+                    </section>
+                {{ end }}
+
+                <section class="rounded-lg border border-rose-200 bg-white p-4">
+                    <h2 class="text-sm font-semibold text-slate-900">Xoá</h2>
+                    <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                        {{ if .Resource.DeleteNote }}{{ .Resource.DeleteNote }}{{ else }}
+                            Dữ liệu khác còn tham chiếu tới dòng này thì không xoá được.
+                        {{ end }}
+                    </p>
+                    <form method="post" action="/catalog/{{ .Resource.Slug }}/{{ .ID }}/delete" class="mt-3"
+                          onsubmit="return confirm('Xoá {{ .Resource.Title }} này?')">
+                        <button type="submit"
+                                class="rounded-md border border-rose-300 px-3 py-1.5 text-sm font-medium text-rose-700 hover:bg-rose-50">
+                            Xoá {{ .Resource.Title }}
+                        </button>
+                    </form>
+                </section>
+            </div>
+        {{ end }}
+    </div>
+{{ end }}

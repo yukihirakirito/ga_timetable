@@ -67,8 +67,13 @@ type Renderer struct {
 	pages map[string]*template.Template
 }
 
-// NewRenderer ghép từng trang trong templates/pages với layout. Trang nào hỏng thì báo lỗi ngay
-// lúc khởi động (fail fast) thay vì để người dùng gặp trang trắng.
+// NewRenderer ghép từng trang trong templates/pages với layout và các mảnh dùng chung trong
+// templates/partials. Trang nào hỏng thì báo lỗi ngay lúc khởi động (fail fast) thay vì để người
+// dùng gặp trang trắng.
+//
+// Mỗi trang là một bộ template riêng, nên hai trang được phép định nghĩa khối cùng tên
+// ("content"). Khối nào nhiều trang dùng lại thì đặt trong templates/partials: nó được nạp vào
+// mọi bộ, giống @include của Blade.
 func NewRenderer() (*Renderer, error) {
 	paths, err := fs.Glob(files, "templates/pages/*.html")
 	if err != nil {
@@ -77,9 +82,15 @@ func NewRenderer() (*Renderer, error) {
 	if len(paths) == 0 {
 		return nil, fmt.Errorf("không tìm thấy template nào trong templates/pages")
 	}
+	shared, err := fs.Glob(files, "templates/partials/*.html")
+	if err != nil {
+		return nil, err
+	}
+
 	pages := make(map[string]*template.Template, len(paths))
 	for _, p := range paths {
-		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, "templates/layout.html", p)
+		parts := append([]string{"templates/layout.html"}, shared...)
+		t, err := template.New("layout.html").Funcs(funcs).ParseFS(files, append(parts, p)...)
 		if err != nil {
 			return nil, fmt.Errorf("template %s: %w", p, err)
 		}

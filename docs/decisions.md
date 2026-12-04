@@ -235,6 +235,22 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     Trang tiến độ mở **một `EventSource` thuần**: mỗi tick nhận một JSON (trạng thái run + các thế hệ mới), JS thêm
     điểm vào Chart.js và cập nhật `textContent`. **Không** dùng htmx SSE extension: dữ liệu tiến độ là số để vẽ biểu
     đồ chứ không phải HTML, đi qua JSON thì không phải lo escape và chỉ cần một kết nối (G3, 2026-12-03).
+  - **Danh mục:** tám danh mục phẳng (khoa, ngành, môn, phòng, giảng viên, lớp, sinh viên, quy đổi tín chỉ)
+    dùng **một khung chung** trong `internal/catalog`: mỗi danh mục được mô tả bằng dữ liệu (danh sách cột,
+    danh sách ô nhập, năm hàm nhỏ bọc code sqlc), phần handler/danh sách/form/xoá viết một lần.
+    Bốn màn hình quan hệ (môn giảng viên dạy được, khung giờ bận/ưu tiên, chương trình đào tạo, học thêm)
+    **không** dùng khung đó: chúng sửa bảng nối khoá kép nên viết tay. `room_types` chỉ xem (mã mang ngữ nghĩa).
+    Danh sách **không** có cột "đang dùng bao nhiêu": tốn thêm truy vấn mà xoá vẫn phải bắt lỗi (G4, 2026-12-04).
+  - **Lỗi DB thành câu dễ hiểu:** `internal/dberr` tra theo **tên ràng buộc** (`PgError.ConstraintName`),
+    không dò chuỗi thông báo (thông báo đổi theo `lc_messages`). Hướng của lỗi khoá ngoại do bên gọi cho biết
+    (`Save` hay `Delete`) vì cùng một ràng buộc có hai nghĩa trái nhau, và `table_name` lúc xoá lại là bảng con
+    nên không suy được. Ràng buộc nào chưa có trong bảng thì rơi về thông báo theo SQLSTATE kèm tên ràng buộc.
+    Test gây **từng** lỗi một trên PostgreSQL thật rồi đối chiếu, nên không có thông báo nào chỉ do người viết
+    nghĩ ra (G4, 2026-12-04).
+  - **Kiểm tra dữ liệu:** trang `/catalog/check` chạy lại đúng `internal/snapshot` (dựng + JSON Schema +
+    kiểm tra ngữ nghĩa) của việc tạo run, thay vì có bộ quy tắc cảnh báo riêng — nhờ vậy không có chuyện
+    trang này báo sạch mà tạo run lại bị từ chối, và **G5 không cần làm lại phần cảnh báo thiếu GV/phòng**
+    (G4, 2026-12-04).
   - **Xem lịch** (mốc cuối, quan trọng nhất): theo một run, chọn tuần mẫu hoặc tuần 1–15.
     1. Thời khoá biểu một đối tượng (lưới Thứ 2–7 × tiết 1–12): theo lớp, sinh viên, giảng viên, phòng, môn.
     2. Bảng tổng: mỗi hàng một đối tượng, cột 6 ngày × 12 tiết, tô màu theo môn, ô trùng tô đỏ.

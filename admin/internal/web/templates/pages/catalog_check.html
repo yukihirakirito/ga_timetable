@@ -1,0 +1,107 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không đọc được dữ liệu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+
+    <div class="mb-4 max-w-3xl">
+        <a href="/catalog" class="text-xs text-slate-500 hover:underline">← Danh mục</a>
+        <p class="mt-1 text-sm leading-relaxed text-slate-600">
+            Trang này chạy đúng hai bước mà việc tạo lần chạy sẽ chạy: dựng
+            <code class="rounded bg-slate-100 px-1">input_snapshot</code> từ dữ liệu hiện tại, rồi kiểm tra
+            bằng JSON Schema cộng bộ kiểm tra ngữ nghĩa dùng chung với worker Python. Sạch ở đây
+            nghĩa là bấm tạo lần chạy sẽ không bị từ chối.
+        </p>
+    </div>
+
+    {{ if not .Semesters }}
+        <div class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-400">
+            Chưa có học kỳ nào để kiểm tra
+        </div>
+    {{ else }}
+        <form method="get" action="/catalog/check" class="mb-4 flex items-center gap-2 text-sm">
+            <label for="semester" class="text-slate-500">Học kỳ</label>
+            <select id="semester" name="semester" onchange="this.form.submit()"
+                    class="rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm">
+                {{ $cur := .SemesterID }}
+                {{ range .Semesters }}
+                    <option value="{{ .Value }}" {{ if eq .Value $cur }}selected{{ end }}>{{ .Label }}</option>
+                {{ end }}
+            </select>
+            <noscript><button type="submit" class="rounded-md border border-slate-300 px-2 py-1.5">Kiểm tra</button></noscript>
+        </form>
+
+        {{ if .Checked }}
+            {{ if .Errors }}
+                <section class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4">
+                    <h2 class="text-sm font-semibold text-rose-900">
+                        {{ len .Errors }} lỗi — học kỳ này chưa xếp lịch được
+                    </h2>
+                    <ul class="mt-2 space-y-1 text-sm text-rose-800">
+                        {{ range .Errors }}<li class="font-mono text-xs">{{ . }}</li>{{ end }}
+                    </ul>
+                </section>
+            {{ else }}
+                <section class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4">
+                    <h2 class="text-sm font-semibold text-emerald-900">Dữ liệu hợp lệ</h2>
+                    <p class="mt-1 text-sm text-emerald-800">
+                        Dựng được snapshot và không có lỗi nào. Tạo lần chạy được ngay.
+                    </p>
+                </section>
+            {{ end }}
+
+            {{ if .Stats }}
+                <section class="mb-6 grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-6">
+                    {{ range .Stats }}
+                        <div class="rounded-lg border border-slate-200 bg-white p-3">
+                            <div class="text-lg font-semibold tabular-nums text-slate-900">{{ .Value }}</div>
+                            <div class="mt-0.5 text-xs text-slate-500">{{ .Label }}</div>
+                        </div>
+                    {{ end }}
+                </section>
+            {{ end }}
+        {{ end }}
+
+        {{ if .NoLecturer }}
+            <section class="mb-6 overflow-hidden rounded-lg border border-rose-200 bg-white">
+                <h2 class="border-b border-rose-200 bg-rose-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-rose-700">
+                    {{ len .NoLecturer }} môn không có giảng viên nào dạy được
+                </h2>
+                <ul class="divide-y divide-slate-100 text-sm">
+                    {{ range .NoLecturer }}
+                        <li class="px-4 py-2">
+                            <span class="font-medium text-slate-900">{{ .Code }}</span>
+                            <span class="text-slate-600">{{ .Name }}</span>
+                            <span class="ml-2 text-xs text-slate-400">{{ .Extra }}</span>
+                        </li>
+                    {{ end }}
+                </ul>
+                <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+                    Sửa ở trang giảng viên → Môn dạy được.
+                </p>
+            </section>
+        {{ end }}
+
+        {{ if .Fragile }}
+            <section class="overflow-hidden rounded-lg border border-amber-200 bg-white">
+                <h2 class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-amber-800">
+                    {{ len .Fragile }} môn chỉ còn một giảng viên dạy được
+                </h2>
+                <ul class="divide-y divide-slate-100 text-sm">
+                    {{ range .Fragile }}
+                        <li class="px-4 py-2">
+                            <span class="font-medium text-slate-900">{{ .Code }}</span>
+                            <span class="ml-2 text-xs text-slate-400">{{ .Extra }}</span>
+                        </li>
+                    {{ end }}
+                </ul>
+                <p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500">
+                    Chưa phải lỗi, nhưng bỏ một dòng nữa là hết người dạy, và H3 (một giảng viên không
+                    dạy hai lớp cùng giờ) sẽ rất chặt với môn đó.
+                </p>
+            </section>
+        {{ end }}
+    {{ end }}
+{{ end }}

@@ -25,7 +25,11 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 - Chủ repo xem DB bằng **Navicat** (`localhost:5432`, user/pass/db đều là `timetable`).
   Sau khi chạy gì ghi vào DB thì nói rõ nên xem bảng nào.
 - Chủ repo **chưa code Go bao giờ**, quen PHP/Laravel (repository pattern...). Khi làm `admin/`, giải thích kỹ hơn
-  bình thường và đối chiếu với khái niệm tương đương trong Laravel.
+  bình thường và đối chiếu với khái niệm tương đương trong Laravel, nhưng **trong chat** (cần giữ lâu thì ghi vào
+  `docs/learn-go.md`), **không** viết vào file `.go`.
+- Code Go theo [docs/go-style.md](docs/go-style.md): comment và lỗi nội bộ **tiếng Anh**, chữ người dùng thấy
+  tiếng Việt; comment giải thích vì sao, không kể lại code; không vạch chia phần, không nhắc mốc G/M trong code.
+  Code cũ chưa theo hết, sẽ dọn trong một lần riêng: đừng sửa lẻ tẻ khi đang làm việc khác.
 - **Git:** repo cá nhân `git@github.com:yukihirakirito/ga_timetable.git`. Chỉ commit/push khi được yêu cầu.
   Phải dùng tài khoản cá nhân (`yukihirakirito`), **không bao giờ** dùng tài khoản công ty `mor-dont`.
   Mỗi máy cần đặt riêng cho repo này `user.name`/`user.email` cá nhân và `core.sshCommand` trỏ tới SSH key cá nhân.
@@ -47,14 +51,15 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 | G1 | Go: khung project (go.mod, main.go, config, pgxpool, sqlc, layout + htmx + Tailwind, middleware, test với `timetable_gotest`) | ✅ |
 | G2 | Go: tạo snapshot 2.0 từ DB + kiểm tra (JSON Schema + kiểm tra ngữ nghĩa như `validate.py`). Xong khi khớp `db/seeds/large.snapshot.json` | ✅ |
 | G3 | Go: tạo run (form sinh từ `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ✅ |
-| **G4** | Go: CRUD danh mục, gồm sinh viên và học thêm; đổi lỗi DB thành thông báo dễ hiểu | ⏳ **Tiếp theo** |
-| G5 | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo, cảnh báo thiếu GV/phòng | ⏳ |
+| G4 | Go: CRUD danh mục (khung chung `internal/catalog` cho 8 danh mục phẳng + 4 màn hình quan hệ), `internal/dberr` đổi lỗi DB thành thông báo dễ hiểu, trang kiểm tra dữ liệu | ✅ |
+| **G5** | Go: cấu hình học kỳ (ngày lễ, lớp + `term_no`), sinh lớp-môn từ chương trình đào tạo. Phần cảnh báo thiếu GV/phòng **đã làm ở G4** (`/catalog/check`) | ⏳ **Tiếp theo** |
 | G6 | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
 Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
-**78 passed** cho Go (`cd admin && go test ./...`, 38 hàm test kể cả subtest), trong đó các test tích hợp dùng
-`timetable_gotest_<package>`, không có DB thì tự skip.
+**196 passed** cho Go (`cd admin && go test ./...`: 64 hàm test, phần còn lại là subtest), trong đó các test
+tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 65 ca: mỗi
+thông báo lỗi DB phải do PostgreSQL thật sinh ra mới được tính.
 
 Kết quả đã đo, dữ liệu có 5% sinh viên học lại (phạt mềm, càng nhỏ càng tốt; mọi lịch GA đều 0 vi phạm cứng kể cả H10;
 chi tiết và số trước khi có sinh viên ở [docs/decisions.md](docs/decisions.md) §6):
@@ -73,6 +78,8 @@ Việc còn để ngỏ:
   (standalone CLI), Chart.js, sqlc + pgx/v5, santhosh-tekuri/jsonschema/v6, SSE đọc `run_progress` mỗi giây.
   **Không** xuất file lịch, **không** có `result.schema.json`. htmx/Chart.js/Tailwind đã tải về ở G1.
   Trang tiến độ dùng một `EventSource` thuần (JSON → Chart.js), **không** dùng htmx SSE extension (G3).
+  Danh mục dùng một khung chung mô tả bằng dữ liệu, bốn màn hình quan hệ viết tay; lỗi DB dịch theo **tên
+  ràng buộc** chứ không dò chuỗi thông báo, hướng lỗi khoá ngoại do bên gọi cho biết (G4).
 - Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không?
 - Đã bỏ hẳn (2026-11-16, chủ repo quyết định), không đề xuất lại: lịch thi, chia kỳ làm 2 nửa (Cách B),
   cho GA chọn độ dài buổi, benchmark ITC-2007.

@@ -1,0 +1,77 @@
+{{ define "content" }}
+    {{ template "relation_header" . }}
+
+    <div class="grid max-w-5xl gap-6 lg:grid-cols-3">
+        <section class="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-2">
+            <h2 class="border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-medium uppercase tracking-wide text-slate-500">
+                {{ len .Slots }} khung giờ
+            </h2>
+            <ul class="divide-y divide-slate-100">
+                {{ $base := .Base }}
+                {{ range .Slots }}
+                    <li class="flex items-center justify-between gap-3 px-4 py-2">
+                        <span class="flex items-center gap-3">
+                            <span class="rounded px-1.5 py-0.5 text-xs font-medium {{ .Class }}">{{ .Kind }}</span>
+                            <span class="text-sm text-slate-900">{{ .Day }}</span>
+                            <span class="text-sm tabular-nums text-slate-600">{{ .Periods }}</span>
+                        </span>
+                        <form method="post" action="{{ $base }}/remove">
+                            <input type="hidden" name="slot_id" value="{{ .ID }}">
+                            <button type="submit" class="text-xs text-rose-600 hover:underline">xoá</button>
+                        </form>
+                    </li>
+                {{ else }}
+                    <li class="px-4 py-6 text-center text-sm text-slate-400">
+                        Chưa có khung giờ nào: giảng viên rảnh cả 6 ngày × 12 tiết
+                    </li>
+                {{ end }}
+            </ul>
+        </section>
+
+        <section class="rounded-lg border border-slate-200 bg-white p-4">
+            <h2 class="text-sm font-semibold text-slate-900">Thêm khung giờ</h2>
+            <form method="post" action="{{ .Base }}" class="mt-2 space-y-2">
+                <div>
+                    <label for="kind" class="block text-xs font-medium text-slate-600">Loại</label>
+                    <select id="kind" name="kind" required
+                            class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                        <option value="UNAVAILABLE">Bận — không xếp lịch (H5)</option>
+                        <option value="PREFERRED">Ưu tiên — nên xếp lịch (S5)</option>
+                    </select>
+                </div>
+                <div>
+                    <label for="day" class="block text-xs font-medium text-slate-600">Thứ</label>
+                    <select id="day" name="day" required
+                            class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm">
+                        <option value="1">Thứ 2</option>
+                        <option value="2">Thứ 3</option>
+                        <option value="3">Thứ 4</option>
+                        <option value="4">Thứ 5</option>
+                        <option value="5">Thứ 6</option>
+                        <option value="6">Thứ 7</option>
+                    </select>
+                </div>
+                <div class="flex items-end gap-2">
+                    <div class="min-w-0 flex-1">
+                        <label for="period_from" class="block text-xs font-medium text-slate-600">Từ tiết</label>
+                        <input type="number" id="period_from" name="period_from" value="1" min="1" max="12" required
+                               class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm tabular-nums">
+                    </div>
+                    <div class="min-w-0 flex-1">
+                        <label for="period_to" class="block text-xs font-medium text-slate-600">Đến tiết</label>
+                        <input type="number" id="period_to" name="period_to" value="6" min="1" max="12" required
+                               class="mt-1 w-full rounded-md border border-slate-300 px-2 py-1.5 text-sm tabular-nums">
+                    </div>
+                </div>
+                <button type="submit"
+                        class="w-full rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                    Thêm
+                </button>
+            </form>
+            <p class="mt-2 text-xs leading-relaxed text-slate-500">
+                Một ngày có 12 tiết: ca sáng tiết 1–6, ca chiều tiết 7–12. Buổi học không được vắt qua
+                hai ca (H8), nên khung giờ bận nửa ca thường chặn cả ca.
+            </p>
+        </section>
+    </div>
+{{ end }}
