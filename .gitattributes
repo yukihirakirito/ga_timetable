@@ -1,0 +1,9 @@
+# Giữ LF cả trong working tree. Trên Windows core.autocrlf=true đổi mọi file lấy về qua
+# checkout hay merge thành CRLF, và gofmt coi file CRLF là chưa format: không có dòng này thì
+# `gofmt -l` tố cả chục file ngay sau mỗi lần merge trong khi nội dung không có gì sai.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.ico binary
+*.exe binary
