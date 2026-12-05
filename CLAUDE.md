@@ -119,10 +119,12 @@ Việc còn để ngỏ:
   Danh mục dùng một khung chung mô tả bằng dữ liệu, bốn màn hình quan hệ viết tay; lỗi DB dịch theo **tên
   ràng buộc** chứ không dò chuỗi thông báo, hướng lỗi khoá ngoại do bên gọi cho biết (G4).
 - Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không?
-- Bộ sinh dữ liệu chỉ gán giảng viên (`lecturer_subjects`) cho các môn có lớp-môn ở học kỳ 1. Học kỳ thứ hai
-  tạo bằng G5 (chép lớp, kỳ +1) gặp 5 môn không ai dạy được (SE401, SE402, AI501, AI502, UX301). Tạm thời
-  gán tay trên DB `timetable` (2026-12-04); sửa `tools/datagen` thì đổi `db/seeds` và mọi số đo, chủ repo
-  chưa quyết.
+- Bộ sinh dữ liệu đã phủ **mọi** môn trong chương trình đào tạo: mỗi môn có ít nhất 2 giảng viên dạy được
+  (`_cover_curriculum` trong `tools/datagen/generate.py`), nên chép lớp sang kỳ sau rồi sinh lớp-môn không
+  còn gặp môn không ai dạy (trước là SE401, SE402, AI501, AI502, UX301 — sửa 2026-12-05). Bước phủ dùng bộ
+  số ngẫu nhiên riêng và chỉ thêm `lecturer_subjects` của môn **ngoài** học kỳ được sinh ra; snapshot thì
+  lọc theo môn có lớp-môn, nên cả ba `*.snapshot.json` **không đổi một byte** và mọi số đo ở bảng trên vẫn
+  còn giá trị. DB `timetable` không nạp lại (còn run 1/34/36); 5 môn đó đã gán tay ở đó từ 2026-12-04.
 - Đã bỏ hẳn (2026-11-16, chủ repo quyết định), không đề xuất lại: lịch thi, chia kỳ làm 2 nửa (Cách B),
   cho GA chọn độ dài buổi, benchmark ITC-2007.
 
@@ -181,4 +183,7 @@ Sinh lại dữ liệu mẫu: `python3 tools/datagen/generate.py [small|medium|l
   Id trong `*.snapshot.json` trùng với id trong DB.
 - Với bảng quy đổi mặc định, môn dài nhất chỉ học 10 tuần, nên ngày lễ 20/11 (tuần 11) không ảnh hưởng dữ liệu mẫu,
   và học bù chưa từng xảy ra trên dữ liệu mẫu. Học bù và H9 chỉ được kiểm chứng bằng test; muốn thử thì dùng `--holiday`.
+- `.gitattributes` buộc LF cho cả working tree. Không có nó thì `core.autocrlf=true` trên Windows đổi mọi
+  file lấy về qua checkout/merge thành CRLF và `gofmt -l` tố cả chục file ngay sau mỗi lần merge dù nội
+  dung không sai. Thấy `gofmt -l` kêu một loạt file mình không sửa thì kiểm `git ls-files --eol` trước.
 - Mọi thay đổi về bài toán: sửa [docs/decisions.md](docs/decisions.md) trước rồi mới sửa code.
