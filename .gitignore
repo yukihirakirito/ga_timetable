@@ -13,3 +13,6 @@ __pycache__/
 .idea/
 .vscode/
 .DS_Store
+
+# Claude Code (cấu hình quyền riêng của từng máy)
+.claude/settings.local.json
