@@ -131,3 +131,117 @@ ORDER BY p.date, from_period, a_class, a_subject, b_class, b_subject;
 
 -- name: CountSessionsWithoutRoom :one
 SELECT count(*)::int FROM calendar_sessions WHERE run_id = $1 AND room_id IS NULL;
+
+-- The timetable grids read sessions through one query per source (template week, real week).
+-- Every filter is optional and they combine with AND: one filter gives the timetable of one
+-- class, student, lecturer, room or subject, and no filter gives the whole run, which is what the
+-- all-in-one table needs.
+-- A student attends the sections of their class in the run's semester plus their extra
+-- enrolments, as in ListStudentConflicts.
+
+-- name: ListTemplateSessions :many
+SELECT t.section_id, cs.subject_id, su.code AS subject_code, su.name AS subject_name,
+       cs.class_id, sc.code AS class_code, sa.lecturer_id, l.code AS lecturer_code, l.name AS lecturer_name,
+       t.room_id, r.code AS room_code,
+       t.day::int AS day, t.start_period::int AS start_period, t.length::int AS length
+FROM template_sessions t
+  JOIN course_sections cs ON cs.id = t.section_id
+  JOIN subjects su ON su.id = cs.subject_id
+  JOIN student_classes sc ON sc.id = cs.class_id
+  JOIN section_assignments sa ON sa.run_id = t.run_id AND sa.section_id = t.section_id
+  JOIN lecturers l ON l.id = sa.lecturer_id
+  LEFT JOIN rooms r ON r.id = t.room_id
+WHERE t.run_id = sqlc.arg('run_id')::bigint
+  AND (sqlc.narg('class_id')::int IS NULL OR cs.class_id = sqlc.narg('class_id')::int)
+  AND (sqlc.narg('lecturer_id')::int IS NULL OR sa.lecturer_id = sqlc.narg('lecturer_id')::int)
+  AND (sqlc.narg('room_id')::int IS NULL OR t.room_id = sqlc.narg('room_id')::int)
+  AND (sqlc.narg('subject_id')::int IS NULL OR cs.subject_id = sqlc.narg('subject_id')::int)
+  AND (sqlc.narg('student_id')::int IS NULL OR t.section_id IN (
+        SELECT own.id FROM course_sections own JOIN students st ON st.class_id = own.class_id
+        WHERE st.id = sqlc.narg('student_id')::int AND own.semester_id = cs.semester_id
+        UNION
+        SELECT e.section_id FROM extra_enrollments e WHERE e.student_id = sqlc.narg('student_id')::int))
+ORDER BY t.day, t.start_period, sc.code, su.code;
+
+-- name: ListCalendarSessions :many
+-- Sessions dated in [from_date, to_date): the caller passes one week.
+SELECT c.section_id, cs.subject_id, su.code AS subject_code, su.name AS subject_name,
+       cs.class_id, sc.code AS class_code, c.lecturer_id, l.code AS lecturer_code, l.name AS lecturer_name,
+       c.room_id, r.code AS room_code,
+       extract(isodow FROM c.date)::int AS day, c.start_period::int AS start_period, c.length::int AS length,
+       c.date, c.is_makeup
+FROM calendar_sessions c
+  JOIN course_sections cs ON cs.id = c.section_id
+  JOIN subjects su ON su.id = cs.subject_id
+  JOIN student_classes sc ON sc.id = cs.class_id
+  JOIN lecturers l ON l.id = c.lecturer_id
+  LEFT JOIN rooms r ON r.id = c.room_id
+WHERE c.run_id = sqlc.arg('run_id')::bigint
+  AND c.date >= sqlc.arg('from_date')::date AND c.date < sqlc.arg('to_date')::date
+  AND (sqlc.narg('class_id')::int IS NULL OR cs.class_id = sqlc.narg('class_id')::int)
+  AND (sqlc.narg('lecturer_id')::int IS NULL OR c.lecturer_id = sqlc.narg('lecturer_id')::int)
+  AND (sqlc.narg('room_id')::int IS NULL OR c.room_id = sqlc.narg('room_id')::int)
+  AND (sqlc.narg('subject_id')::int IS NULL OR cs.subject_id = sqlc.narg('subject_id')::int)
+  AND (sqlc.narg('student_id')::int IS NULL OR c.section_id IN (
+        SELECT own.id FROM course_sections own JOIN students st ON st.class_id = own.class_id
+        WHERE st.id = sqlc.narg('student_id')::int AND own.semester_id = cs.semester_id
+        UNION
+        SELECT e.section_id FROM extra_enrollments e WHERE e.student_id = sqlc.narg('student_id')::int))
+ORDER BY c.date, c.start_period, sc.code, su.code;
+
+-- name: ListTimetableClasses :many
+SELECT sc.id, sc.code
+FROM semester_classes sm
+  JOIN student_classes sc ON sc.id = sm.class_id
+WHERE sm.semester_id = $1
+ORDER BY sc.code;
+
+-- name: ListTimetableLecturers :many
+-- Only lecturers the run gave something to teach.
+SELECT l.id, l.code, l.name
+FROM lecturers l
+WHERE l.id IN (SELECT lecturer_id FROM section_assignments WHERE run_id = $1)
+ORDER BY l.name, l.code;
+
+-- name: ListTimetableRooms :many
+-- Make-up sessions may use a room the template week does not, so both tables are read.
+SELECT r.id, r.code
+FROM rooms r
+WHERE r.id IN (SELECT room_id FROM template_sessions WHERE run_id = sqlc.arg('run_id')::bigint
+               UNION
+               SELECT room_id FROM calendar_sessions WHERE run_id = sqlc.arg('run_id')::bigint)
+ORDER BY r.code;
+
+-- name: ListTimetableSubjects :many
+SELECT su.id, su.code, su.name
+FROM subjects su
+WHERE su.id IN (SELECT subject_id FROM course_sections WHERE semester_id = $1)
+ORDER BY su.code;
+
+-- name: GetStudentByCode :one
+SELECT st.id, st.code, st.name, st.class_id
+FROM students st
+WHERE st.code = $1;
+
+-- name: ListClassmates :many
+SELECT code, name FROM students WHERE class_id = $1 ORDER BY code;
+
+-- name: PickTimetableRun :one
+-- The run /timetable opens: the published run of the latest semester that has one; failing
+-- that, the latest finished run of any semester. Looking only at the latest semester would find
+-- nothing as soon as a new semester is created and not yet scheduled.
+SELECT id FROM (
+  (SELECT s.published_run_id AS id, 0 AS rank
+   FROM semesters s
+   WHERE s.published_run_id IS NOT NULL
+   ORDER BY s.start_date DESC, s.id DESC
+   LIMIT 1)
+  UNION ALL
+  (SELECT r.id, 1 AS rank
+   FROM schedule_runs r
+   WHERE r.status = 'DONE'
+   ORDER BY r.finished_at DESC, r.id DESC
+   LIMIT 1)
+) pick
+ORDER BY rank
+LIMIT 1;

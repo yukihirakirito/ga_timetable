@@ -91,7 +91,7 @@ Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -
 | G3 | Go: tạo run (form sinh từ `run_params.schema.json`), trang tiến độ SSE + Chart.js, huỷ run | ✅ |
 | G4 | Go: CRUD danh mục (khung chung `internal/catalog` cho 8 danh mục phẳng + 4 màn hình quan hệ), `internal/dberr` đổi lỗi DB thành thông báo dễ hiểu, trang kiểm tra dữ liệu | ✅ |
 | G5 | Go: cấu hình học kỳ (`internal/semesters`: học kỳ + ngày lễ, lớp + `term_no` kèm chép từ học kỳ trước với kỳ +1, sinh lớp-môn từ chương trình đào tạo). Thử thật: học kỳ 2 "Spring 2027" (64 lớp, 373 lớp-môn, nghỉ Tết tuần 2–3), run 36: 0 vi phạm cứng, 0 trùng lịch, 5 035 buổi, 149 s; Tết chỉ làm lịch lùi lại (muộn nhất tuần 11), không sinh học bù | ✅ |
-| **G6** | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Thứ tự: kiểm tra trùng bằng SQL (✅ `/runs/{id}/conflicts`) → lưới một đối tượng (Thứ 2–7) → bảng tổng → so sánh → công bố. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ **Đang làm** (worktree `g6`) |
+| **G6** | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Thứ tự: kiểm tra trùng bằng SQL (✅ `/runs/{id}/conflicts`) → lưới một đối tượng (✅ `/runs/{id}/timetable`, menu `/timetable`) → bảng tổng → so sánh → công bố. Xem [docs/decisions.md](docs/decisions.md) §8 | ⏳ **Đang làm** (worktree `g6`) |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
 Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
