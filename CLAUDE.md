@@ -42,8 +42,8 @@ dùng chung lịch sử `.git`, chung PostgreSQL và DB `timetable`.
 | Thư mục | Nhánh | `ADMIN_ADDR` | `TEST_DB_SUFFIX` | Phiên |
 |---|---|---|---|---|
 | `D:\project\ga_timetable` | `main` | `:8080` | (không đặt) | điều phối: rà soát, merge, CLAUDE.md, chạy `pytest` |
-| `D:\project\ga_timetable-g5` | `g5` | `:8085` | `g5` | G5 |
 | `D:\project\ga_timetable-g6` | `g6` | `:8086` | `g6` | G6 |
+| `D:\project\ga_timetable-g7` | `g7` | `:8087` | `g7` | M6 (thực nghiệm, chỉ Python) |
 
 Luật cho phiên trong worktree:
 - **Chỉ commit vào nhánh của mình**, khi chủ repo bảo. **Không ghi vào `main`** (không merge vào `main`,
@@ -82,7 +82,7 @@ Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -
 | M3 | `dsatur.py`: baseline tham lam | ✅ |
 | M4 | `ga.py` + `localsearch.py`: GA memetic, đánh giá delta | ✅ |
 | M5 | `calendar.py`: trải tuần mẫu ra ngày thật, ngày lễ, học bù, H9 | ✅ |
-| M6 | Thực nghiệm: so sánh với tìm kiếm cục bộ lặp nhiều lần trong cùng thời gian, ablation, đường hội tụ, biểu đồ | ⏸ **Hoãn** theo quyết định của chủ repo |
+| M6 | Thực nghiệm: so sánh với tìm kiếm cục bộ lặp nhiều lần trong cùng thời gian, ablation, đường hội tụ, biểu đồ | ⏳ **Đang làm** (worktree `g7`), chủ repo mở lại 2026-12-05 |
 | M7 | `worker.py` + `params.py`: hàng đợi Postgres (SKIP LOCKED), heartbeat, huỷ, job mồ côi → FAILED, ghi kết quả trong 1 transaction | ✅ |
 | M8a | Sinh viên thật: đặc tả H10, migration `000004` (`students`, `extra_enrollments`, bỏ `student_classes.size`), bộ sinh dữ liệu (5% SV học lại), snapshot **2.0** (`sections[].size`, `student_groups`) + `validate.py`, `problem.py` nạp nhóm (`group_class`, `group_extra`, `group_students`) | ✅ |
 | M8b | Solver hỗ trợ H10: `evaluate` + `violations()`, delta `Workspace.gx_cnt`, DSatur, học bù, bước đi ngẫu nhiên trong min-conflicts (`walk_prob=0.5`). Mọi lịch GA 0 vi phạm cứng kể cả H10; SQL độc lập: 0 SV trùng lịch | ✅ |
@@ -118,7 +118,12 @@ Việc còn để ngỏ:
   Trang tiến độ dùng một `EventSource` thuần (JSON → Chart.js), **không** dùng htmx SSE extension (G3).
   Danh mục dùng một khung chung mô tả bằng dữ liệu, bốn màn hình quan hệ viết tay; lỗi DB dịch theo **tên
   ràng buộc** chứ không dò chuỗi thông báo, hướng lỗi khoá ngoại do bên gọi cho biết (G4).
-- Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không?
+- Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không? Bảng ở §6
+  so GA 82 s với DSatur 7,9 s nên **chưa công bằng**; baseline đúng là ILS (sinh ngẫu nhiên → min-conflicts →
+  cải thiện mềm, lặp lại) với **cùng ngân sách**, vì nó có đúng phần tìm kiếm cục bộ của GA mà không có quần
+  thể và lai ghép. Thực nghiệm phải chạy **tuần tự, máy rảnh** (so theo thời gian thực sẽ sai nếu chạy song
+  song việc nặng), và báo cáo thêm một bảng theo **số lần chấm fitness** để ai chạy lại cũng ra như vậy.
+  `matplotlib` thêm vào nhóm `dev` của `solver/` để vẽ biểu đồ (chủ repo duyệt 2026-12-05).
 - Bộ sinh dữ liệu đã phủ **mọi** môn trong chương trình đào tạo: mỗi môn có ít nhất 2 giảng viên dạy được
   (`_cover_curriculum` trong `tools/datagen/generate.py`), nên chép lớp sang kỳ sau rồi sinh lớp-môn không
   còn gặp môn không ai dạy (trước là SE401, SE402, AI501, AI502, UX301 — sửa 2026-12-05). Bước phủ dùng bộ
