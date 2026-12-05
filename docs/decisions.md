@@ -300,8 +300,9 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     hiện tối đa 200 dòng chi tiết, phần tóm tắt vẫn đếm đủ. Trên `large` (run 34, 191 410 buổi-sinh viên) `EXPLAIN ANALYZE`
     truy vấn sinh viên ~0,6 s (gồm phần đo đạc), tải cả trang ~0,4 s; run 1 và 34 ra 0 ở cả bốn loại (G6, 2026-12-04).
   - **Lưới một đối tượng** (`/runs/{id}/timetable?kind=…&id=…&week=…`): `week=0` là tuần mẫu (`template_sessions`
-    + `section_assignments`), tuần 1..`study_weeks` đọc `calendar_sessions` trong khoảng [Thứ 2, Thứ 2 sau), ngoài
-    khoảng thì 400. Hai truy vấn (tuần mẫu, tuần thật) có năm bộ lọc tuỳ chọn trong cùng một câu (lớp, sinh viên,
+    + `section_assignments`), tuần 1..N đọc `calendar_sessions` trong khoảng [Thứ 2, Thứ 2 sau), ngoài khoảng thì
+    400. N là số lớn hơn giữa `study_weeks` và tuần của buổi thật cuối cùng, để buổi học bù bị đẩy ra sau tuần học
+    vẫn có trang hiện nó (bộ chọn ghi "ngoài 15 tuần học"). Hai truy vấn (tuần mẫu, tuần thật) có năm bộ lọc tuỳ chọn trong cùng một câu (lớp, sinh viên,
     giảng viên, phòng, môn); bỏ trống hết thì ra cả run, là nguồn dữ liệu cho bảng tổng (run 34 không lọc: ~3 ms).
     Sinh viên chọn bằng mã (2 477 sinh viên thì không làm select được). Mỗi ngày chia buổi thành cụm chồng nhau,
     mỗi cụm chia làn kiểu interval partitioning; buổi không chồng ai chiếm cả bề rộng ngày. Buổi chồng nhau là
@@ -309,6 +310,15 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     bình thường. Màu theo môn lấy từ bảng class Tailwind viết nguyên văn trong Go (Tailwind không thấy class ghép
     chuỗi). Menu "Xem lịch" (`/timetable`) mở run đang công bố của học kỳ mới nhất **có công bố**, không có thì run
     DONE mới nhất trên mọi học kỳ: học kỳ mới tạo chưa có run không được làm trang này trống (G6, 2026-12-04).
+  - **Bảng tổng** (`/runs/{id}/overview?kind=…&week=…`): mỗi hàng một lớp, giảng viên, phòng, hoặc một sinh viên
+    của lớp được chọn (`kind=student&class=…`: 2 477 sinh viên không thành hàng được, và trùng lịch theo sinh viên
+    H10 chỉ lộ ra ở đây); 72 cột tiết. Không có kiểu xem theo môn vì nhiều lớp học cùng môn cùng giờ là bình thường.
+    **Ô đỏ tính theo tiết:** tiết có từ hai buổi trở lên của cùng một hàng; phần không chồng của hai buổi đó giữ màu
+    môn. Tiết liền nhau có cùng tập buổi gộp thành một ô (`colspan`), luôn cắt ở tiết 7 để vẽ giờ trưa. Hàng lấy từ
+    danh sách đối tượng nên đối tượng không có buổi vẫn hiện hàng trống; buổi của đối tượng ngoài danh sách vẫn có
+    hàng, gồm hàng "Chưa có phòng" (không bao giờ đỏ: các buổi đó không dùng chung phòng nào). Nghiệm thu: run 34 và
+    36, mọi kiểu xem, tuần mẫu và tuần 1–15, sinh viên của từng lớp: 0 ô đỏ; dời một buổi lên buổi khác (test) thì
+    đỏ đúng các tiết chồng và khớp trang kiểm tra trùng lịch (G6, 2026-12-05).
   - **Test:** database riêng `timetable_gotest_<package>` (Python dùng `timetable_test`). Mỗi package test
     có database riêng vì `go test ./...` chạy các package song song; dùng chung một database thì package này
     xoá database khi package kia đang dùng dở. Cùng lý do đó giữa các git worktree: mỗi worktree đặt
