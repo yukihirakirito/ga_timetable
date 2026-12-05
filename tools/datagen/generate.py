@@ -47,6 +47,7 @@ ROOM_UTIL_MAX = 0.75
 LECTURER_TARGET_LOAD = 16      # tiết/tuần trung bình mong muốn
 LECTURER_MAX_CHOICES = [16, 20, 20, 24]
 MAX_SUBJECTS_PER_LECTURER = 5
+MIN_LECTURERS_PER_SUBJECT = 2   # để GA có lựa chọn, và để H7 không rỗng
 CLASSES_PER_MAJOR = (5, 8)
 CLASS_SIZE = (25, 40)
 ROOM_CAPACITIES = {"THEORY": [40, 50, 60], "LAB": [35, 40, 40, 45], "STUDIO": [35, 40]}
@@ -177,6 +178,7 @@ class Dataset:
     def __init__(self, name: str, curriculum: Curriculum, majors: list[str], seed: int):
         self.name = name
         self.cur = curriculum
+        self.seed = seed
         self.rng = random.Random(seed)
         self.major_codes = majors
 
@@ -296,11 +298,12 @@ class Dataset:
             total = sum(demand[c] for c in subjects)
             n = max(2, math.ceil(total / LECTURER_TARGET_LOAD),
                     math.ceil(2 * len(subjects) / MAX_SUBJECTS_PER_LECTURER))
-            group = [self._new_lecturer(len(lecturers) + i + 1, dept, used_names) for i in range(n)]
+            group = [self._new_lecturer(len(lecturers) + i + 1, dept, used_names, self.rng)
+                     for i in range(n)]
 
             # Môn nhiều tiết cần nhiều giảng viên dạy được; mỗi môn ít nhất 2 người để GA có lựa chọn
             for code in sorted(subjects, key=lambda c: -demand[c]):
-                k = min(n, max(2, math.ceil(demand[code] / 12)))
+                k = min(n, max(MIN_LECTURERS_PER_SUBJECT, math.ceil(demand[code] / 12)))
                 free = [l for l in group if len(l.subject_codes) < MAX_SUBJECTS_PER_LECTURER]
                 pool = sorted(free if len(free) >= k else group,
                               key=lambda l: (len(l.subject_codes), self.rng.random()))
@@ -312,22 +315,82 @@ class Dataset:
                 while len(lec.subject_codes) < min(2, len(subjects)) and others:
                     lec.subject_codes.add(others.pop(self.rng.randrange(len(others))))
             lecturers += group
+        self._cover_curriculum(lecturers, used_names)
         return lecturers
 
-    def _new_lecturer(self, lid: int, dept: str, used: set[str]) -> Lecturer:
+    def _cover_curriculum(self, lecturers: list[Lecturer], used: set[str]) -> None:
+        """Phủ nốt những môn trong chương trình đào tạo mà học kỳ được sinh ra chưa dạy.
+
+        demand ở trên chỉ tính các môn có lớp-môn trong học kỳ này, nhưng curriculum_items ghi cả
+        6 kỳ. Thiếu bước này thì môn ở kỳ khác không ai dạy được, nên khi admin chép lớp sang kỳ
+        sau rồi sinh lớp-môn, H7 rỗng: snapshot báo lỗi ngữ nghĩa và không tạo được run.
+
+        Bộ số ngẫu nhiên riêng, như bước sinh sinh viên: self.rng còn dùng để sinh phòng sau bước
+        này, lấy số từ nó thì mọi phòng đổi theo và các số đo cũ không còn so sánh được. Việc chọn
+        ai dạy môn nào thì không cần số ngẫu nhiên: lấy người đang dạy ít môn nhất.
+
+        Các môn phủ thêm ở đây không có lớp-môn trong học kỳ này, nên snapshot (vốn lọc theo môn
+        của học kỳ) không đổi một chữ: bài toán và mọi số đo giữ nguyên.
+        """
+        rng = random.Random(self.seed * 7919 + 2)
+
+        by_dept: dict[str, list[Lecturer]] = defaultdict(list)
+        for lec in lecturers:
+            by_dept[lec.department].append(lec)
+
+        # subject_ids chỉ gồm môn trong chương trình của các ngành thuộc bộ dữ liệu này,
+        # không phải cả curriculum.yaml.
+        can_phu: dict[str, list[str]] = defaultdict(list)
+        for code in self.subject_ids:
+            can_phu[self.cur.subjects[code].department].append(code)
+
+        for dept in self.cur.departments:   # thứ tự cố định
+            codes = can_phu.get(dept)
+            if not codes:
+                continue
+            group = by_dept[dept]
+
+            def con_thieu(code: str) -> int:
+                return MIN_LECTURERS_PER_SUBJECT - sum(1 for l in group if code in l.subject_codes)
+
+            thieu = sum(max(0, con_thieu(c)) for c in codes)
+            cho_trong = sum(MAX_SUBJECTS_PER_LECTURER - len(l.subject_codes) for l in group)
+            them = max(MIN_LECTURERS_PER_SUBJECT - len(group),
+                       math.ceil(max(0, thieu - cho_trong) / MAX_SUBJECTS_PER_LECTURER))
+            for _ in range(max(0, them)):
+                lec = self._new_lecturer(len(lecturers) + 1, dept, used, rng)
+                lecturers.append(lec)
+                group.append(lec)
+
+            for code in codes:
+                n = con_thieu(code)
+                if n <= 0:
+                    continue
+                pool = sorted((l for l in group if code not in l.subject_codes),
+                              key=lambda l: (len(l.subject_codes), l.id))
+                if len(pool) < n:
+                    raise ValueError(f"Bộ môn {dept} không đủ giảng viên để dạy {code}")
+                for lec in pool[:n]:
+                    lec.subject_codes.add(code)
+
+        qua_tai = [l.code for l in lecturers if len(l.subject_codes) > MAX_SUBJECTS_PER_LECTURER]
+        if qua_tai:
+            raise ValueError(f"Giảng viên dạy quá {MAX_SUBJECTS_PER_LECTURER} môn: {qua_tai}")
+
+    def _new_lecturer(self, lid: int, dept: str, used: set[str], rng: random.Random) -> Lecturer:
         while True:
-            name = f"{self.rng.choice(FAMILY)} {self.rng.choice(MIDDLE)} {self.rng.choice(GIVEN)}"
+            name = f"{rng.choice(FAMILY)} {rng.choice(MIDDLE)} {rng.choice(GIVEN)}"
             if name not in used:
                 used.add(name)
                 break
-        lec = Lecturer(lid, f"GV{lid:03d}", name, dept, self.rng.choice(LECTURER_MAX_CHOICES))
+        lec = Lecturer(lid, f"GV{lid:03d}", name, dept, rng.choice(LECTURER_MAX_CHOICES))
         blocks = [(d, s) for d in range(1, 7) for s in TIME_GRID["shifts"]]
-        self.rng.shuffle(blocks)
+        rng.shuffle(blocks)
         # ~30% giảng viên bận 1-2 nửa ngày; ~25% có 1-2 nửa ngày ưu tiên
-        if self.rng.random() < 0.30:
-            lec.unavailable = [self._block(*blocks.pop()) for _ in range(self.rng.randint(1, 2))]
-        if self.rng.random() < 0.25:
-            lec.preferred = [self._block(*blocks.pop()) for _ in range(self.rng.randint(1, 2))]
+        if rng.random() < 0.30:
+            lec.unavailable = [self._block(*blocks.pop()) for _ in range(rng.randint(1, 2))]
+        if rng.random() < 0.25:
+            lec.preferred = [self._block(*blocks.pop()) for _ in range(rng.randint(1, 2))]
         return lec
 
     @staticmethod
@@ -450,6 +513,7 @@ class Dataset:
 
     def to_snapshot(self) -> dict:
         used = sorted({s["subject"].code for s in self.sections}, key=self.subject_ids.get)
+        trong_hoc_ky = set(used)
         return {
             "schema_version": "2.0",
             "generated_at": GENERATED_AT,
@@ -460,10 +524,10 @@ class Dataset:
                 "id": l.id,
                 "code": l.code,
                 "max_periods_per_week": l.max_periods_per_week,
-                "subject_ids": sorted(self.subject_ids[c] for c in l.subject_codes),
+                "subject_ids": sorted(self.subject_ids[c] for c in l.subject_codes & trong_hoc_ky),
                 "unavailable": l.unavailable,
                 "preferred": l.preferred,
-            } for l in self.lecturers],
+            } for l in self.lecturers if l.subject_codes & trong_hoc_ky],
             "subjects": [{
                 "id": self.subject_ids[c],
                 "code": c,
@@ -501,6 +565,12 @@ def _insert(table: str, cols: list[str], rows: list[tuple], identity: bool = Tru
 
 
 def main(argv: list[str]) -> int:
+    # Console Windows mặc định cp1252 nên không in nổi tiếng Việt: báo cáo và thông báo lỗi
+    # sẽ chết bằng UnicodeEncodeError sau khi đã ghi seed xong.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
+
     names = argv or list(DATASETS)
     unknown = [n for n in names if n not in DATASETS]
     if unknown:
@@ -511,9 +581,10 @@ def main(argv: list[str]) -> int:
     for name in names:
         spec = DATASETS[name]
         ds = Dataset(name, curriculum, spec["majors"], spec["seed"])
-        (SEEDS_DIR / f"{name}.sql").write_text(ds.to_sql(), encoding="utf-8")
+        (SEEDS_DIR / f"{name}.sql").write_text(ds.to_sql(), encoding="utf-8", newline="\n")
         (SEEDS_DIR / f"{name}.snapshot.json").write_text(
-            json.dumps(ds.to_snapshot(), ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+            json.dumps(ds.to_snapshot(), ensure_ascii=False, indent=2) + "\n",
+            encoding="utf-8", newline="\n")
         print(ds.report())
     return 0
 
