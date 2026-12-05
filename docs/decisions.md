@@ -286,6 +286,16 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     không có phòng), nên trang đặt hai số cạnh nhau nhưng chỉ so được ở mức cùng bằng 0 / cùng khác 0. Mỗi loại
     hiện tối đa 200 dòng chi tiết, phần tóm tắt vẫn đếm đủ. Trên `large` (run 34, 191 410 buổi-sinh viên) `EXPLAIN ANALYZE`
     truy vấn sinh viên ~0,6 s (gồm phần đo đạc), tải cả trang ~0,4 s; run 1 và 34 ra 0 ở cả bốn loại (G6, 2026-12-04).
+  - **Lưới một đối tượng** (`/runs/{id}/timetable?kind=…&id=…&week=…`): `week=0` là tuần mẫu (`template_sessions`
+    + `section_assignments`), tuần 1..`study_weeks` đọc `calendar_sessions` trong khoảng [Thứ 2, Thứ 2 sau), ngoài
+    khoảng thì 400. Hai truy vấn (tuần mẫu, tuần thật) có năm bộ lọc tuỳ chọn trong cùng một câu (lớp, sinh viên,
+    giảng viên, phòng, môn); bỏ trống hết thì ra cả run, là nguồn dữ liệu cho bảng tổng (run 34 không lọc: ~3 ms).
+    Sinh viên chọn bằng mã (2 477 sinh viên thì không làm select được). Mỗi ngày chia buổi thành cụm chồng nhau,
+    mỗi cụm chia làn kiểu interval partitioning; buổi không chồng ai chiếm cả bề rộng ngày. Buổi chồng nhau là
+    trùng (viền đỏ) với lớp, sinh viên, giảng viên, phòng, nhưng **không** với môn: nhiều lớp học cùng môn cùng giờ là
+    bình thường. Màu theo môn lấy từ bảng class Tailwind viết nguyên văn trong Go (Tailwind không thấy class ghép
+    chuỗi). Menu "Xem lịch" (`/timetable`) mở run đang công bố của học kỳ mới nhất **có công bố**, không có thì run
+    DONE mới nhất trên mọi học kỳ: học kỳ mới tạo chưa có run không được làm trang này trống (G6, 2026-12-04).
   - **Test:** database riêng `timetable_gotest_<package>` (Python dùng `timetable_test`). Mỗi package test
     có database riêng vì `go test ./...` chạy các package song song; dùng chung một database thì package này
     xoá database khi package kia đang dùng dở. Cùng lý do đó giữa các git worktree: mỗi worktree đặt

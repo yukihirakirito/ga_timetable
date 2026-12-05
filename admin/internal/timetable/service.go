@@ -26,6 +26,18 @@ type Store interface {
 	ListRoomConflicts(ctx context.Context, runID int64) ([]store.ListRoomConflictsRow, error)
 	ListStudentConflicts(ctx context.Context, runID int64) ([]store.ListStudentConflictsRow, error)
 	CountSessionsWithoutRoom(ctx context.Context, runID int64) (int32, error)
+
+	GetSemester(ctx context.Context, id int32) (store.GetSemesterRow, error)
+	ListHolidays(ctx context.Context, semesterID int32) ([]store.ListHolidaysRow, error)
+	ListTemplateSessions(ctx context.Context, arg store.ListTemplateSessionsParams) ([]store.ListTemplateSessionsRow, error)
+	ListCalendarSessions(ctx context.Context, arg store.ListCalendarSessionsParams) ([]store.ListCalendarSessionsRow, error)
+	ListTimetableClasses(ctx context.Context, semesterID int32) ([]store.ListTimetableClassesRow, error)
+	ListTimetableLecturers(ctx context.Context, runID int64) ([]store.ListTimetableLecturersRow, error)
+	ListTimetableRooms(ctx context.Context, runID int64) ([]store.ListTimetableRoomsRow, error)
+	ListTimetableSubjects(ctx context.Context, semesterID int32) ([]store.ListTimetableSubjectsRow, error)
+	GetStudentByCode(ctx context.Context, code string) (store.Student, error)
+	ListClassmates(ctx context.Context, classID int32) ([]store.ListClassmatesRow, error)
+	PickTimetableRun(ctx context.Context) (*int64, error)
 }
 
 type Service struct {
@@ -39,8 +51,8 @@ func NewService(s Store) *Service {
 // ErrNotFound means there is no run with that ID.
 var ErrNotFound = errors.New("run not found")
 
-// Session is one side of a conflicting pair.
-type Session struct {
+// ConflictSession is one side of a conflicting pair.
+type ConflictSession struct {
 	Subject string
 	Class   string
 	From    int // first period, 1-based
@@ -53,9 +65,10 @@ type Conflict struct {
 	Who          string // the class, lecturer or room both sessions need; empty for students
 	Date         time.Time
 	From, To     int // the periods both sessions cover
-	A, B         Session
+	A, B         ConflictSession
 	Students     int      // students attending both sessions (student check only)
 	StudentCodes []string // all of them, sorted
+	Week         int      // study week of Date, for links to the week's timetable
 }
 
 // Periods is how many periods the two sessions share.
@@ -112,6 +125,10 @@ func (s *Service) Conflicts(ctx context.Context, runID int64) (Report, error) {
 		return Report{}, fmt.Errorf("get run %d: %w", runID, err)
 	}
 	rep := Report{RunID: run.ID, Semester: run.SemesterName, Status: run.Status, Sessions: run.CalendarSessions}
+	sem, err := s.store.GetSemester(ctx, run.SemesterID)
+	if err != nil {
+		return Report{}, fmt.Errorf("get semester %d: %w", run.SemesterID, err)
+	}
 
 	counts, err := s.store.CountRunViolations(ctx, runID)
 	if err != nil {
@@ -174,12 +191,17 @@ func (s *Service) Conflicts(ctx context.Context, runID int64) (Report, error) {
 		check("lecturer", "Giảng viên", "H2", ga, lec, distinctWho(lec)),
 		check("room", "Phòng", "", ga, rms, distinctWho(rms)),
 	}
+	for i := range rep.Checks {
+		for j := range rep.Checks[i].Rows {
+			rep.Checks[i].Rows[j].Week = weekOf(sem.StartDate, rep.Checks[i].Rows[j].Date)
+		}
+	}
 	rep.NoRoom, rep.GANoRoom = int(noRoom), ga["H3"]
 	return rep, nil
 }
 
-func session(subject, class string, start, length int32, makeup bool) Session {
-	return Session{Subject: subject, Class: class, From: int(start), To: int(start + length - 1), Makeup: makeup}
+func session(subject, class string, start, length int32, makeup bool) ConflictSession {
+	return ConflictSession{Subject: subject, Class: class, From: int(start), To: int(start + length - 1), Makeup: makeup}
 }
 
 // fromRow converts a row of the class, lecturer or room query. The three queries return the same
@@ -191,7 +213,7 @@ func fromRow(r store.ListClassConflictsRow) Conflict {
 		session(r.BSubject, r.BClass, r.BStart, r.BLength, r.BMakeup))
 }
 
-func pair(who string, date time.Time, from, to int32, a, b Session) Conflict {
+func pair(who string, date time.Time, from, to int32, a, b ConflictSession) Conflict {
 	return Conflict{Who: who, Date: date, From: int(from), To: int(to), A: a, B: b}
 }
 
@@ -215,4 +237,9 @@ func distinctWho(rows []Conflict) int {
 		seen[r.Who] = true
 	}
 	return len(seen)
+}
+
+// weekOf is the 1-based study week of date in a semester starting on Monday start.
+func weekOf(start, date time.Time) int {
+	return int(date.Sub(start).Hours()/24)/7 + 1
 }

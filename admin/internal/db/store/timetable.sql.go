@@ -21,6 +21,127 @@ func (q *Queries) CountSessionsWithoutRoom(ctx context.Context, runID int64) (in
 	return column_1, err
 }
 
+const getStudentByCode = `-- name: GetStudentByCode :one
+SELECT st.id, st.code, st.name, st.class_id
+FROM students st
+WHERE st.code = $1
+`
+
+func (q *Queries) GetStudentByCode(ctx context.Context, code string) (Student, error) {
+	row := q.db.QueryRow(ctx, getStudentByCode, code)
+	var i Student
+	err := row.Scan(
+		&i.ID,
+		&i.Code,
+		&i.Name,
+		&i.ClassID,
+	)
+	return i, err
+}
+
+const listCalendarSessions = `-- name: ListCalendarSessions :many
+SELECT c.section_id, cs.subject_id, su.code AS subject_code, su.name AS subject_name,
+       cs.class_id, sc.code AS class_code, c.lecturer_id, l.code AS lecturer_code, l.name AS lecturer_name,
+       c.room_id, r.code AS room_code,
+       extract(isodow FROM c.date)::int AS day, c.start_period::int AS start_period, c.length::int AS length,
+       c.date, c.is_makeup
+FROM calendar_sessions c
+  JOIN course_sections cs ON cs.id = c.section_id
+  JOIN subjects su ON su.id = cs.subject_id
+  JOIN student_classes sc ON sc.id = cs.class_id
+  JOIN lecturers l ON l.id = c.lecturer_id
+  LEFT JOIN rooms r ON r.id = c.room_id
+WHERE c.run_id = $1::bigint
+  AND c.date >= $2::date AND c.date < $3::date
+  AND ($4::int IS NULL OR cs.class_id = $4::int)
+  AND ($5::int IS NULL OR c.lecturer_id = $5::int)
+  AND ($6::int IS NULL OR c.room_id = $6::int)
+  AND ($7::int IS NULL OR cs.subject_id = $7::int)
+  AND ($8::int IS NULL OR c.section_id IN (
+        SELECT own.id FROM course_sections own JOIN students st ON st.class_id = own.class_id
+        WHERE st.id = $8::int AND own.semester_id = cs.semester_id
+        UNION
+        SELECT e.section_id FROM extra_enrollments e WHERE e.student_id = $8::int))
+ORDER BY c.date, c.start_period, sc.code, su.code
+`
+
+type ListCalendarSessionsParams struct {
+	RunID      int64
+	FromDate   time.Time
+	ToDate     time.Time
+	ClassID    *int32
+	LecturerID *int32
+	RoomID     *int32
+	SubjectID  *int32
+	StudentID  *int32
+}
+
+type ListCalendarSessionsRow struct {
+	SectionID    int32
+	SubjectID    int32
+	SubjectCode  string
+	SubjectName  string
+	ClassID      int32
+	ClassCode    string
+	LecturerID   int32
+	LecturerCode string
+	LecturerName string
+	RoomID       *int32
+	RoomCode     *string
+	Day          int32
+	StartPeriod  int32
+	Length       int32
+	Date         time.Time
+	IsMakeup     bool
+}
+
+// Sessions dated in [from_date, to_date): the caller passes one week.
+func (q *Queries) ListCalendarSessions(ctx context.Context, arg ListCalendarSessionsParams) ([]ListCalendarSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listCalendarSessions,
+		arg.RunID,
+		arg.FromDate,
+		arg.ToDate,
+		arg.ClassID,
+		arg.LecturerID,
+		arg.RoomID,
+		arg.SubjectID,
+		arg.StudentID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListCalendarSessionsRow{}
+	for rows.Next() {
+		var i ListCalendarSessionsRow
+		if err := rows.Scan(
+			&i.SectionID,
+			&i.SubjectID,
+			&i.SubjectCode,
+			&i.SubjectName,
+			&i.ClassID,
+			&i.ClassCode,
+			&i.LecturerID,
+			&i.LecturerCode,
+			&i.LecturerName,
+			&i.RoomID,
+			&i.RoomCode,
+			&i.Day,
+			&i.StartPeriod,
+			&i.Length,
+			&i.Date,
+			&i.IsMakeup,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listClassConflicts = `-- name: ListClassConflicts :many
 
 SELECT sc.code AS who, a.date,
@@ -93,6 +214,35 @@ func (q *Queries) ListClassConflicts(ctx context.Context, runID int64) ([]ListCl
 			&i.BLength,
 			&i.BMakeup,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listClassmates = `-- name: ListClassmates :many
+SELECT code, name FROM students WHERE class_id = $1 ORDER BY code
+`
+
+type ListClassmatesRow struct {
+	Code string
+	Name string
+}
+
+func (q *Queries) ListClassmates(ctx context.Context, classID int32) ([]ListClassmatesRow, error) {
+	rows, err := q.db.Query(ctx, listClassmates, classID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClassmatesRow{}
+	for rows.Next() {
+		var i ListClassmatesRow
+		if err := rows.Scan(&i.Code, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -364,4 +514,267 @@ func (q *Queries) ListStudentConflicts(ctx context.Context, runID int64) ([]List
 		return nil, err
 	}
 	return items, nil
+}
+
+const listTemplateSessions = `-- name: ListTemplateSessions :many
+
+SELECT t.section_id, cs.subject_id, su.code AS subject_code, su.name AS subject_name,
+       cs.class_id, sc.code AS class_code, sa.lecturer_id, l.code AS lecturer_code, l.name AS lecturer_name,
+       t.room_id, r.code AS room_code,
+       t.day::int AS day, t.start_period::int AS start_period, t.length::int AS length
+FROM template_sessions t
+  JOIN course_sections cs ON cs.id = t.section_id
+  JOIN subjects su ON su.id = cs.subject_id
+  JOIN student_classes sc ON sc.id = cs.class_id
+  JOIN section_assignments sa ON sa.run_id = t.run_id AND sa.section_id = t.section_id
+  JOIN lecturers l ON l.id = sa.lecturer_id
+  LEFT JOIN rooms r ON r.id = t.room_id
+WHERE t.run_id = $1::bigint
+  AND ($2::int IS NULL OR cs.class_id = $2::int)
+  AND ($3::int IS NULL OR sa.lecturer_id = $3::int)
+  AND ($4::int IS NULL OR t.room_id = $4::int)
+  AND ($5::int IS NULL OR cs.subject_id = $5::int)
+  AND ($6::int IS NULL OR t.section_id IN (
+        SELECT own.id FROM course_sections own JOIN students st ON st.class_id = own.class_id
+        WHERE st.id = $6::int AND own.semester_id = cs.semester_id
+        UNION
+        SELECT e.section_id FROM extra_enrollments e WHERE e.student_id = $6::int))
+ORDER BY t.day, t.start_period, sc.code, su.code
+`
+
+type ListTemplateSessionsParams struct {
+	RunID      int64
+	ClassID    *int32
+	LecturerID *int32
+	RoomID     *int32
+	SubjectID  *int32
+	StudentID  *int32
+}
+
+type ListTemplateSessionsRow struct {
+	SectionID    int32
+	SubjectID    int32
+	SubjectCode  string
+	SubjectName  string
+	ClassID      int32
+	ClassCode    string
+	LecturerID   int32
+	LecturerCode string
+	LecturerName string
+	RoomID       *int32
+	RoomCode     *string
+	Day          int32
+	StartPeriod  int32
+	Length       int32
+}
+
+// The timetable grids read sessions through one query per source (template week, real week).
+// Every filter is optional and they combine with AND: one filter gives the timetable of one
+// class, student, lecturer, room or subject, and no filter gives the whole run, which is what the
+// all-in-one table needs.
+// A student attends the sections of their class in the run's semester plus their extra
+// enrolments, as in ListStudentConflicts.
+func (q *Queries) ListTemplateSessions(ctx context.Context, arg ListTemplateSessionsParams) ([]ListTemplateSessionsRow, error) {
+	rows, err := q.db.Query(ctx, listTemplateSessions,
+		arg.RunID,
+		arg.ClassID,
+		arg.LecturerID,
+		arg.RoomID,
+		arg.SubjectID,
+		arg.StudentID,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTemplateSessionsRow{}
+	for rows.Next() {
+		var i ListTemplateSessionsRow
+		if err := rows.Scan(
+			&i.SectionID,
+			&i.SubjectID,
+			&i.SubjectCode,
+			&i.SubjectName,
+			&i.ClassID,
+			&i.ClassCode,
+			&i.LecturerID,
+			&i.LecturerCode,
+			&i.LecturerName,
+			&i.RoomID,
+			&i.RoomCode,
+			&i.Day,
+			&i.StartPeriod,
+			&i.Length,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTimetableClasses = `-- name: ListTimetableClasses :many
+SELECT sc.id, sc.code
+FROM semester_classes sm
+  JOIN student_classes sc ON sc.id = sm.class_id
+WHERE sm.semester_id = $1
+ORDER BY sc.code
+`
+
+type ListTimetableClassesRow struct {
+	ID   int32
+	Code string
+}
+
+func (q *Queries) ListTimetableClasses(ctx context.Context, semesterID int32) ([]ListTimetableClassesRow, error) {
+	rows, err := q.db.Query(ctx, listTimetableClasses, semesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTimetableClassesRow{}
+	for rows.Next() {
+		var i ListTimetableClassesRow
+		if err := rows.Scan(&i.ID, &i.Code); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTimetableLecturers = `-- name: ListTimetableLecturers :many
+SELECT l.id, l.code, l.name
+FROM lecturers l
+WHERE l.id IN (SELECT lecturer_id FROM section_assignments WHERE run_id = $1)
+ORDER BY l.name, l.code
+`
+
+type ListTimetableLecturersRow struct {
+	ID   int32
+	Code string
+	Name string
+}
+
+// Only lecturers the run gave something to teach.
+func (q *Queries) ListTimetableLecturers(ctx context.Context, runID int64) ([]ListTimetableLecturersRow, error) {
+	rows, err := q.db.Query(ctx, listTimetableLecturers, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTimetableLecturersRow{}
+	for rows.Next() {
+		var i ListTimetableLecturersRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTimetableRooms = `-- name: ListTimetableRooms :many
+SELECT r.id, r.code
+FROM rooms r
+WHERE r.id IN (SELECT room_id FROM template_sessions WHERE run_id = $1::bigint
+               UNION
+               SELECT room_id FROM calendar_sessions WHERE run_id = $1::bigint)
+ORDER BY r.code
+`
+
+type ListTimetableRoomsRow struct {
+	ID   int32
+	Code string
+}
+
+// Make-up sessions may use a room the template week does not, so both tables are read.
+func (q *Queries) ListTimetableRooms(ctx context.Context, runID int64) ([]ListTimetableRoomsRow, error) {
+	rows, err := q.db.Query(ctx, listTimetableRooms, runID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTimetableRoomsRow{}
+	for rows.Next() {
+		var i ListTimetableRoomsRow
+		if err := rows.Scan(&i.ID, &i.Code); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTimetableSubjects = `-- name: ListTimetableSubjects :many
+SELECT su.id, su.code, su.name
+FROM subjects su
+WHERE su.id IN (SELECT subject_id FROM course_sections WHERE semester_id = $1)
+ORDER BY su.code
+`
+
+type ListTimetableSubjectsRow struct {
+	ID   int32
+	Code string
+	Name string
+}
+
+func (q *Queries) ListTimetableSubjects(ctx context.Context, semesterID int32) ([]ListTimetableSubjectsRow, error) {
+	rows, err := q.db.Query(ctx, listTimetableSubjects, semesterID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListTimetableSubjectsRow{}
+	for rows.Next() {
+		var i ListTimetableSubjectsRow
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const pickTimetableRun = `-- name: PickTimetableRun :one
+SELECT id FROM (
+  (SELECT s.published_run_id AS id, 0 AS rank
+   FROM semesters s
+   WHERE s.published_run_id IS NOT NULL
+   ORDER BY s.start_date DESC, s.id DESC
+   LIMIT 1)
+  UNION ALL
+  (SELECT r.id, 1 AS rank
+   FROM schedule_runs r
+   WHERE r.status = 'DONE'
+   ORDER BY r.finished_at DESC, r.id DESC
+   LIMIT 1)
+) pick
+ORDER BY rank
+LIMIT 1
+`
+
+// The run /timetable opens: the published run of the latest semester that has one; failing
+// that, the latest finished run of any semester. Looking only at the latest semester would find
+// nothing as soon as a new semester is created and not yet scheduled.
+func (q *Queries) PickTimetableRun(ctx context.Context) (*int64, error) {
+	row := q.db.QueryRow(ctx, pickTimetableRun)
+	var id *int64
+	err := row.Scan(&id)
+	return id, err
 }

@@ -7,6 +7,7 @@
     {{ else }}
     {{ $max := .MaxRows }}
     {{ with .Report }}
+    {{ $run := .RunID }}
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <span class="rounded px-2 py-1 text-sm font-medium {{ statusclass .Status }}">{{ .Status }}</span>
@@ -101,7 +102,7 @@
                                     <td class="py-1.5 text-slate-800">
                                         {{ if $students }}
                                             <span class="font-medium">{{ .Students }} SV</span>:
-                                            {{ range $i, $c := .SampleCodes }}{{ if $i }}, {{ end }}{{ $c }}{{ end }}
+                                            {{ $week := .Week }}{{ range $i, $c := .SampleCodes }}{{ if $i }}, {{ end }}<a href="/runs/{{ $run }}/timetable?kind=student&code={{ $c }}&week={{ $week }}" class="underline">{{ $c }}</a>{{ end }}
                                             {{ if .MoreStudents }}<span class="text-slate-500">và {{ .MoreStudents }} SV khác</span>{{ end }}
                                         {{ else }}
                                             {{ .Who }}

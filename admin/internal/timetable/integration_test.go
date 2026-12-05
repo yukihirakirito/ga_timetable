@@ -21,6 +21,21 @@ import (
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
 
+// world is the part of the small seed the fixtures use: two classes X and Y of the first
+// semester, sections x1 and x2 of X and y1 of Y, two lecturers, two rooms, and student T of Y,
+// who also takes x1 as an extra enrolment.
+type world struct {
+	semester       int32
+	start          time.Time // Monday of week 1
+	classX, classY int32
+	codeX, codeY   string
+	nX             int // students of class X
+	x1, x2, y1     int32
+	l1, l2, r1, r2 int32
+	studentT       int32
+	codeT          string
+}
+
 // fixture is a DONE run on the small seed whose calendar sessions are written by hand, one
 // scenario per date, so that each check has exactly the conflicts listed in TestConflictCounts.
 type fixture struct {
@@ -46,66 +61,80 @@ func setup(t *testing.T) (*pgxpool.Pool, *timetable.Service, *http.ServeMux) {
 	return pool, svc, mux
 }
 
-func seedFixture(t *testing.T, pool *pgxpool.Pool) fixture {
+func mustExec(t *testing.T, pool *pgxpool.Pool, sql string, args ...any) {
+	t.Helper()
+	if _, err := pool.Exec(context.Background(), sql, args...); err != nil {
+		t.Fatalf("%s: %v", sql, err)
+	}
+}
+
+func pickWorld(t *testing.T, pool *pgxpool.Pool) world {
 	t.Helper()
 	ctx := context.Background()
 	q := func(sql string, args ...any) pgx.Row { return pool.QueryRow(ctx, sql, args...) }
-	exec := func(sql string, args ...any) {
-		t.Helper()
-		if _, err := pool.Exec(ctx, sql, args...); err != nil {
-			t.Fatalf("%s: %v", sql, err)
-		}
-	}
 
-	var semester int32
-	var start time.Time
-	if err := q("SELECT id, start_date FROM semesters ORDER BY id LIMIT 1").Scan(&semester, &start); err != nil {
+	var w world
+	if err := q("SELECT id, start_date FROM semesters ORDER BY id LIMIT 1").Scan(&w.semester, &w.start); err != nil {
 		t.Fatalf("semester: %v", err)
 	}
-	var classX, classY int32
 	if err := q(`SELECT min(class_id), max(class_id) FROM (
 	               SELECT class_id FROM course_sections WHERE semester_id = $1
-	               GROUP BY class_id HAVING count(*) >= 2 ORDER BY class_id LIMIT 2) c`, semester).
-		Scan(&classX, &classY); err != nil {
+	               GROUP BY class_id HAVING count(*) >= 2 ORDER BY class_id LIMIT 2) c`, w.semester).
+		Scan(&w.classX, &w.classY); err != nil {
 		t.Fatalf("classes: %v", err)
 	}
-	var x1, x2, y1 int32
 	if err := q(`SELECT min(id), max(id) FROM (
 	               SELECT id FROM course_sections WHERE semester_id = $1 AND class_id = $2 ORDER BY id LIMIT 2) s`,
-		semester, classX).Scan(&x1, &x2); err != nil {
+		w.semester, w.classX).Scan(&w.x1, &w.x2); err != nil {
 		t.Fatalf("sections of X: %v", err)
 	}
-	if err := q("SELECT min(id) FROM course_sections WHERE semester_id = $1 AND class_id = $2", semester, classY).
-		Scan(&y1); err != nil {
+	if err := q("SELECT min(id) FROM course_sections WHERE semester_id = $1 AND class_id = $2", w.semester, w.classY).
+		Scan(&w.y1); err != nil {
 		t.Fatalf("section of Y: %v", err)
 	}
-	var l1, l2, r1, r2 int32
-	if err := q("SELECT min(id), max(id) FROM (SELECT id FROM lecturers ORDER BY id LIMIT 2) l").Scan(&l1, &l2); err != nil {
+	if err := q("SELECT min(id), max(id) FROM (SELECT id FROM lecturers ORDER BY id LIMIT 2) l").Scan(&w.l1, &w.l2); err != nil {
 		t.Fatalf("lecturers: %v", err)
 	}
-	if err := q("SELECT min(id), max(id) FROM (SELECT id FROM rooms ORDER BY id LIMIT 2) r").Scan(&r1, &r2); err != nil {
+	if err := q("SELECT min(id), max(id) FROM (SELECT id FROM rooms ORDER BY id LIMIT 2) r").Scan(&w.r1, &w.r2); err != nil {
 		t.Fatalf("rooms: %v", err)
 	}
-
-	f := fixture{}
-	var studentT int32
-	if err := q("SELECT id, code FROM students WHERE class_id = $1 ORDER BY id LIMIT 1", classY).
-		Scan(&studentT, &f.studentT); err != nil {
+	if err := q("SELECT id, code FROM students WHERE class_id = $1 ORDER BY id LIMIT 1", w.classY).
+		Scan(&w.studentT, &w.codeT); err != nil {
 		t.Fatalf("student of Y: %v", err)
 	}
 	if err := q("SELECT code, (SELECT count(*) FROM students WHERE class_id = $1)::int FROM student_classes WHERE id = $1",
-		classX).Scan(&f.classX, &f.nX); err != nil {
+		w.classX).Scan(&w.codeX, &w.nX); err != nil {
 		t.Fatalf("class X: %v", err)
+	}
+	if err := q("SELECT code FROM student_classes WHERE id = $1", w.classY).Scan(&w.codeY); err != nil {
+		t.Fatalf("class Y: %v", err)
 	}
 
 	// Only the fixture's own extra enrolment may link these sections, whatever the seed has.
-	exec("DELETE FROM extra_enrollments WHERE section_id IN ($1, $2, $3)", x1, x2, y1)
-	exec("INSERT INTO extra_enrollments (section_id, student_id) VALUES ($1, $2)", x1, studentT)
+	mustExec(t, pool, "DELETE FROM extra_enrollments WHERE section_id IN ($1, $2, $3)", w.x1, w.x2, w.y1)
+	mustExec(t, pool, "INSERT INTO extra_enrollments (section_id, student_id) VALUES ($1, $2)", w.x1, w.studentT)
+	return w
+}
 
-	if err := q(`INSERT INTO schedule_runs (semester_id, status, input_snapshot, started_at, finished_at)
-	             VALUES ($1, 'DONE', '{}', now(), now()) RETURNING id`, semester).Scan(&f.runID); err != nil {
+// newRun inserts a finished run with no results yet.
+func newRun(t *testing.T, pool *pgxpool.Pool, semester int32) int64 {
+	t.Helper()
+	var id int64
+	if err := pool.QueryRow(context.Background(),
+		`INSERT INTO schedule_runs (semester_id, status, input_snapshot, started_at, finished_at)
+		 VALUES ($1, 'DONE', '{}', now(), clock_timestamp()) RETURNING id`, semester).Scan(&id); err != nil {
 		t.Fatalf("insert run: %v", err)
 	}
+	return id
+}
+
+func seedFixture(t *testing.T, pool *pgxpool.Pool) fixture {
+	t.Helper()
+	w := pickWorld(t, pool)
+	f := fixture{runID: newRun(t, pool, w.semester), classX: w.codeX, studentT: w.codeT, nX: w.nX}
+	start, x1, x2, y1, l1, l2, r1, r2 := w.start, w.x1, w.x2, w.y1, w.l1, w.l2, w.r1, w.r2
+	exec := func(sql string, args ...any) { t.Helper(); mustExec(t, pool, sql, args...) }
+
 	exec(`INSERT INTO run_violations (run_id, code, severity) VALUES ($1, 'H1', 'HARD'), ($1, 'H3', 'HARD')`, f.runID)
 
 	day := func(n int) time.Time { return start.AddDate(0, 0, n) } // start is a Monday; 0-5 and 7-9 are weekdays

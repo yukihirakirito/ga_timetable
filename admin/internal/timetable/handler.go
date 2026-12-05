@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/yukihirakirito/ga_timetable/admin/internal/web"
 )
@@ -23,6 +24,8 @@ func NewHandler(s *Service, r *web.Renderer, log *slog.Logger) *Handler {
 // the result of one run.
 func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /runs/{id}/conflicts", h.conflicts)
+	mux.HandleFunc("GET /runs/{id}/timetable", h.timetable)
+	mux.HandleFunc("GET /timetable", h.pickRun)
 }
 
 // pageVM holds what the layout needs on every page.
@@ -31,6 +34,12 @@ type pageVM struct {
 	Nav      string
 	DBOnline bool
 	Error    string
+}
+
+type timetableVM struct {
+	pageVM
+	View  View
+	Kinds []KindOption
 }
 
 type conflictsVM struct {
@@ -63,4 +72,68 @@ func (h *Handler) conflicts(w http.ResponseWriter, r *http.Request) {
 	}
 	vm.Report = rep
 	h.renderer.Render(w, http.StatusOK, "run_conflicts.html", vm)
+}
+
+// pickRun is the "Xem lịch" menu entry: it opens the timetable of the run people most likely
+// want, see PickTimetableRun.
+func (h *Handler) pickRun(w http.ResponseWriter, r *http.Request) {
+	id, err := h.service.PickRun(r.Context())
+	if err == nil {
+		http.Redirect(w, r, "/runs/"+strconv.FormatInt(id, 10)+"/timetable", http.StatusSeeOther)
+		return
+	}
+	vm := timetableVM{pageVM: pageVM{Title: "Xem lịch", Nav: "timetable", DBOnline: true}, Kinds: Kinds}
+	if errors.Is(err, ErrNotFound) {
+		vm.View.Missing = "Chưa có lần chạy nào xong (DONE), nên chưa có lịch để xem."
+		h.renderer.Render(w, http.StatusOK, "run_timetable.html", vm)
+		return
+	}
+	h.log.Error("pick timetable run", "err", err)
+	vm.DBOnline, vm.Error = false, err.Error()
+	h.renderer.Render(w, http.StatusInternalServerError, "run_timetable.html", vm)
+}
+
+func (h *Handler) timetable(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	q := Query{Kind: r.URL.Query().Get("kind"), Code: strings.TrimSpace(r.URL.Query().Get("code"))}
+	if v := r.URL.Query().Get("week"); v != "" {
+		if q.Week, err = strconv.Atoi(v); err != nil {
+			http.Error(w, "tham số week phải là số", http.StatusBadRequest)
+			return
+		}
+	}
+	if v := r.URL.Query().Get("id"); v != "" {
+		n, err := strconv.ParseInt(v, 10, 32)
+		if err != nil {
+			http.Error(w, "tham số id phải là số", http.StatusBadRequest)
+			return
+		}
+		q.ID = int32(n)
+	}
+
+	vm := timetableVM{
+		pageVM: pageVM{Title: "Xem lịch · lần chạy #" + strconv.FormatInt(id, 10), Nav: "timetable", DBOnline: true},
+		Kinds:  Kinds,
+	}
+	view, err := h.service.Timetable(r.Context(), id, q)
+	var bad *BadQuery
+	switch {
+	case errors.Is(err, ErrNotFound):
+		http.NotFound(w, r)
+		return
+	case errors.As(err, &bad):
+		http.Error(w, "yêu cầu không hợp lệ: "+bad.Reason, http.StatusBadRequest)
+		return
+	case err != nil:
+		h.log.Error("load timetable", "run_id", id, "err", err)
+		vm.DBOnline, vm.Error = false, err.Error()
+		h.renderer.Render(w, http.StatusInternalServerError, "run_timetable.html", vm)
+		return
+	}
+	vm.View = view
+	h.renderer.Render(w, http.StatusOK, "run_timetable.html", vm)
 }
