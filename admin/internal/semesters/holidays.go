@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/yukihirakirito/ga_timetable/admin/internal/db/store"
 )
@@ -60,8 +61,11 @@ func (s *Service) AddHoliday(ctx context.Context, sem Semester, f HolidayForm) e
 		bad.add("date", "Ngày không hợp lệ")
 	}
 	name := strings.TrimSpace(f.Name)
-	if name == "" {
+	switch {
+	case name == "":
 		bad.add("name", "Chưa nhập tên ngày lễ")
+	case !utf8.ValidString(name):
+		bad.add("name", invalidText)
 	}
 	if err == nil {
 		switch {

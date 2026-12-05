@@ -1,0 +1,143 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+    {{ if .Message }}
+        <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{{ .Message }}</div>
+    {{ end }}
+    {{ if .Notice }}
+        <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{{ .Notice }}</div>
+    {{ end }}
+
+    {{ $id := .Semester.ID }}
+    {{ $ov := .Overview }}
+    <div class="mb-4 max-w-3xl">
+        <a href="/semesters/{{ $id }}" class="text-xs text-slate-500 hover:underline">← {{ .Semester.Name }}</a>
+        <p class="mt-1 text-sm leading-relaxed text-slate-600">
+            Lớp-môn được sinh từ <a href="/semesters/{{ $id }}/classes" class="underline decoration-slate-300">lớp trong học kỳ</a>
+            × chương trình đào tạo của ngành ở đúng kỳ đào tạo của lớp. Sinh lớp-môn chỉ thêm phần thiếu, không tự xoá gì.
+        </p>
+    </div>
+
+    <section class="mb-6 grid max-w-5xl gap-3 sm:grid-cols-3">
+        <div class="rounded-lg border border-slate-200 bg-white p-3">
+            <div class="text-xs text-slate-500">Khớp chương trình đào tạo</div>
+            <div class="mt-1 text-lg font-semibold tabular-nums text-slate-900">{{ $ov.Matched }}</div>
+        </div>
+        <div class="rounded-lg border {{ if $ov.Missing }}border-amber-300{{ else }}border-slate-200{{ end }} bg-white p-3">
+            <div class="text-xs text-slate-500">Còn thiếu</div>
+            <div class="mt-1 text-lg font-semibold tabular-nums text-slate-900">{{ len $ov.Missing }}</div>
+        </div>
+        <div class="rounded-lg border {{ if $ov.Stray }}border-amber-300{{ else }}border-slate-200{{ end }} bg-white p-3">
+            <div class="text-xs text-slate-500">Thừa (không còn trong chương trình)</div>
+            <div class="mt-1 text-lg font-semibold tabular-nums text-slate-900">{{ len $ov.Stray }}</div>
+        </div>
+    </section>
+
+    <div class="mb-6 flex max-w-5xl flex-wrap items-center gap-3">
+        <form method="post" action="/semesters/{{ $id }}/sections/generate">
+            <button type="submit" class="rounded-md bg-slate-900 px-4 py-2 text-sm font-medium text-white hover:bg-slate-700">
+                Sinh lớp-môn{{ if $ov.Missing }} ({{ len $ov.Missing }} thiếu){{ end }}
+            </button>
+        </form>
+        <a href="/catalog/check?semester={{ $id }}" class="text-sm text-slate-700 underline decoration-slate-300 hover:decoration-slate-900">Kiểm tra dữ liệu →</a>
+        <a href="/runs/new" class="text-sm text-slate-700 underline decoration-slate-300 hover:decoration-slate-900">Tạo lần chạy →</a>
+    </div>
+
+    {{ if $ov.Stray }}
+        <section class="mb-6 max-w-5xl overflow-hidden rounded-lg border border-amber-300 bg-white">
+            <h2 class="border-b border-amber-200 bg-amber-50 px-4 py-2 text-sm font-semibold text-amber-900">
+                Lớp-môn thừa: chương trình đào tạo không còn yêu cầu
+            </h2>
+            <p class="px-4 pt-2 text-xs leading-relaxed text-slate-500">
+                Thường do đổi kỳ đào tạo của lớp hoặc sửa chương trình đào tạo. Xem từng dòng rồi tự quyết: xoá lớp-môn thì mất luôn các lượt học thêm của nó.
+            </p>
+            <table class="mt-1 w-full text-sm">
+                <thead class="border-b border-slate-200 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                    <th class="px-4 py-2 font-medium">Lớp</th>
+                    <th class="px-4 py-2 font-medium">Môn</th>
+                    <th class="px-4 py-2 text-right font-medium">Học thêm</th>
+                    <th class="px-4 py-2"></th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                {{ range $ov.Stray }}
+                    <tr>
+                        <td class="px-4 py-1.5 text-slate-900">{{ .Class }} <span class="text-xs text-slate-500">kỳ {{ .TermNo }}</span></td>
+                        <td class="px-4 py-1.5 text-slate-700">{{ .SubjectCode }} · {{ .SubjectName }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums text-slate-600">{{ .Extras }}</td>
+                        <td class="px-4 py-1.5 text-right">
+                            {{ if .Runs }}
+                                <span class="text-xs text-slate-500" title="Xoá các lần chạy đó trước">đã có {{ .Runs }} lần chạy xếp lịch</span>
+                            {{ else }}
+                                <form method="post" action="/semesters/{{ $id }}/sections/{{ .ID }}/delete"
+                                      onsubmit="return confirm('Xoá lớp-môn {{ .SubjectCode }} của lớp {{ .Class }}?{{ if .Extras }} {{ .Extras }} lượt học thêm sẽ mất theo.{{ end }}')">
+                                    <button type="submit" class="text-xs text-rose-600 hover:underline">xoá</button>
+                                </form>
+                            {{ end }}
+                        </td>
+                    </tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </section>
+    {{ end }}
+
+    {{ if $ov.Missing }}
+        <details class="mb-6 max-w-5xl overflow-hidden rounded-lg border border-slate-200 bg-white" {{ if le (len $ov.Missing) 30 }}open{{ end }}>
+            <summary class="cursor-pointer bg-slate-50 px-4 py-2 text-sm font-semibold text-slate-900">
+                {{ len $ov.Missing }} lớp-môn còn thiếu, sẽ được thêm khi bấm Sinh lớp-môn
+            </summary>
+            <table class="w-full text-sm">
+                <tbody class="divide-y divide-slate-100">
+                {{ range $ov.Missing }}
+                    <tr>
+                        <td class="px-4 py-1 text-slate-900">{{ .Class }} <span class="text-xs text-slate-500">kỳ {{ .TermNo }}</span></td>
+                        <td class="px-4 py-1 text-slate-700">{{ .SubjectCode }} · {{ .SubjectName }}</td>
+                        <td class="px-4 py-1 text-right tabular-nums text-slate-500">{{ .Credits }} TC</td>
+                    </tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </details>
+    {{ end }}
+
+    <h2 class="mb-2 text-sm font-semibold text-slate-900">Lớp-môn theo lớp ({{ $ov.Total }})</h2>
+    <div class="max-w-5xl space-y-2">
+        {{ range $ov.Classes }}
+            <details class="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <summary class="cursor-pointer px-4 py-2 text-sm text-slate-900">
+                    <span class="font-medium">{{ .Class }}</span>
+                    <span class="ml-2 text-xs text-slate-500">kỳ {{ .TermNo }} · {{ len .Sections }} lớp-môn</span>
+                </summary>
+                <table class="w-full border-t border-slate-100 text-sm">
+                    <thead class="text-left text-xs uppercase tracking-wide text-slate-500">
+                    <tr>
+                        <th class="px-4 py-1.5 font-medium">Môn</th>
+                        <th class="px-4 py-1.5 text-right font-medium">TC</th>
+                        <th class="px-4 py-1.5 text-right font-medium">Sĩ số</th>
+                    </tr>
+                    </thead>
+                    <tbody class="divide-y divide-slate-100">
+                    {{ range .Sections }}
+                        <tr>
+                            <td class="px-4 py-1 text-slate-700">
+                                {{ .SubjectCode }} · {{ .SubjectName }}
+                                {{ if not .InCurriculum }}<span class="ml-1 rounded bg-amber-50 px-1 text-xs text-amber-800">thừa</span>{{ end }}
+                            </td>
+                            <td class="px-4 py-1 text-right tabular-nums text-slate-600">{{ .Credits }}</td>
+                            <td class="px-4 py-1 text-right tabular-nums text-slate-600">{{ .Size }}</td>
+                        </tr>
+                    {{ end }}
+                    </tbody>
+                </table>
+            </details>
+        {{ else }}
+            <p class="rounded-lg border border-slate-200 bg-white px-4 py-6 text-center text-sm text-slate-400">Học kỳ chưa có lớp-môn nào</p>
+        {{ end }}
+    </div>
+{{ end }}

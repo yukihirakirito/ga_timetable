@@ -1,0 +1,39 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+
+    <div class="mb-4">
+        <a href="/semesters/{{ .Semester.ID }}/classes" class="text-xs text-slate-500 hover:underline">← Lớp trong học kỳ {{ .Semester.Name }}</a>
+    </div>
+
+    {{ if .Impact.Code }}
+        <section class="max-w-2xl rounded-lg border border-rose-200 bg-white p-4">
+            {{ if .Message }}
+                <p class="text-sm text-rose-800">{{ .Message }}</p>
+                <p class="mt-2 text-sm">
+                    <a href="/runs?semester={{ .Semester.ID }}" class="text-slate-700 underline decoration-slate-300 hover:decoration-slate-900">
+                        Các lần chạy của học kỳ →
+                    </a>
+                </p>
+            {{ else }}
+                <h2 class="text-sm font-semibold text-slate-900">Bỏ lớp {{ .Impact.Code }} (kỳ đào tạo {{ .Impact.TermNo }}) khỏi học kỳ?</h2>
+                <p class="mt-1 text-sm text-slate-600">Những gì của lớp trong học kỳ này bị xoá theo:</p>
+                <ul class="mt-2 list-inside list-disc space-y-0.5 text-sm tabular-nums text-slate-700">
+                    <li>{{ .Impact.Sections }} lớp-môn</li>
+                    <li>{{ .Impact.Extras }} lượt sinh viên lớp khác học thêm các lớp-môn đó</li>
+                </ul>
+                <p class="mt-2 text-xs text-slate-500">Lớp và sinh viên trong danh mục vẫn giữ nguyên.</p>
+                <form method="post" action="/semesters/{{ .Semester.ID }}/classes/{{ .ClassID }}/remove" class="mt-4 flex items-center gap-3">
+                    <button type="submit" class="rounded-md bg-rose-600 px-4 py-2 text-sm font-medium text-white hover:bg-rose-700">
+                        Bỏ lớp khỏi học kỳ
+                    </button>
+                    <a href="/semesters/{{ .Semester.ID }}/classes" class="text-sm text-slate-600 underline">Huỷ</a>
+                </form>
+            {{ end }}
+        </section>
+    {{ end }}
+{{ end }}

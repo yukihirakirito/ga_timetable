@@ -1,0 +1,127 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Lỗi hệ thống</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ end }}
+    {{ if .Message }}
+        <div class="mb-6 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{{ .Message }}</div>
+    {{ end }}
+    {{ if .Notice }}
+        <div class="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-900">{{ .Notice }}</div>
+    {{ end }}
+
+    {{ $id := .Semester.ID }}
+    <div class="mb-4 max-w-3xl">
+        <a href="/semesters/{{ $id }}" class="text-xs text-slate-500 hover:underline">← {{ .Semester.Name }}</a>
+        <p class="mt-1 text-sm leading-relaxed text-slate-600">
+            Lớp tham gia học kỳ và kỳ đào tạo của từng lớp. Lớp-môn được sinh từ chương trình đào tạo của ngành ở đúng kỳ đó.
+            Đổi kỳ đào tạo không tự sửa lớp-môn đã có.
+        </p>
+    </div>
+
+    <div class="grid max-w-6xl gap-6 lg:grid-cols-3">
+        <section class="overflow-hidden rounded-lg border border-slate-200 bg-white lg:col-span-2">
+            <table class="w-full text-sm">
+                <thead class="border-b border-slate-200 bg-slate-50 text-left text-xs uppercase tracking-wide text-slate-500">
+                <tr>
+                    <th class="px-4 py-2 font-medium">Lớp</th>
+                    <th class="px-4 py-2 font-medium">Ngành</th>
+                    <th class="px-4 py-2 font-medium">Kỳ đào tạo</th>
+                    <th class="px-4 py-2 text-right font-medium">Sinh viên</th>
+                    <th class="px-4 py-2 text-right font-medium">Lớp-môn</th>
+                    <th class="px-4 py-2"></th>
+                </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                {{ range .Classes }}
+                    <tr class="hover:bg-slate-50">
+                        <td class="px-4 py-1.5 font-medium text-slate-900">{{ .Code }}</td>
+                        <td class="px-4 py-1.5 text-slate-600">{{ .Major }}</td>
+                        <td class="px-4 py-1.5">
+                            <form method="post" action="/semesters/{{ $id }}/classes/{{ .ID }}/term" class="flex items-center gap-1">
+                                {{ $term := .TermNo }}
+                                <select name="term_no" aria-label="Kỳ đào tạo của {{ .Code }}"
+                                        class="rounded-md border border-slate-300 bg-white px-1.5 py-0.5 text-sm tabular-nums">
+                                    {{ range .Terms }}<option value="{{ . }}" {{ if eq . $term }}selected{{ end }}>{{ . }}</option>{{ end }}
+                                </select>
+                                <button type="submit" class="text-xs text-slate-500 hover:underline">đổi</button>
+                            </form>
+                        </td>
+                        <td class="px-4 py-1.5 text-right tabular-nums text-slate-600">{{ .Students }}</td>
+                        <td class="px-4 py-1.5 text-right tabular-nums text-slate-600">{{ .Sections }}</td>
+                        <td class="px-4 py-1.5 text-right">
+                            <a href="/semesters/{{ $id }}/classes/{{ .ID }}/remove" class="text-xs text-rose-600 hover:underline">bỏ</a>
+                        </td>
+                    </tr>
+                {{ else }}
+                    <tr><td colspan="6" class="px-4 py-6 text-center text-slate-400">Chưa có lớp nào trong học kỳ</td></tr>
+                {{ end }}
+                </tbody>
+            </table>
+        </section>
+
+        <div class="space-y-4">
+            <section class="rounded-lg border border-slate-200 bg-white p-4">
+                <h2 class="text-sm font-semibold text-slate-900">Chép từ học kỳ khác</h2>
+                <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                    Thêm các lớp của học kỳ nguồn, mỗi lớp lên một kỳ đào tạo. Lớp đã học hết chương trình đào tạo được bỏ qua;
+                    lớp đã có trong học kỳ này giữ nguyên. Bấm lại nhiều lần vẫn ra cùng kết quả.
+                </p>
+                {{ if .Sources }}
+                    <form method="post" action="/semesters/{{ $id }}/classes/copy" class="mt-2 space-y-2">
+                        <label for="source_id" class="block text-xs font-medium text-slate-600">Học kỳ nguồn</label>
+                        {{ $src := .Source }}
+                        <select id="source_id" name="source_id" required
+                                class="w-full rounded-md border px-2 py-1.5 text-sm {{ if index .FieldErrors "source_id" }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+                            {{ range .Sources }}<option value="{{ .ID }}" {{ if eq .ID $src }}selected{{ end }}>{{ .Name }}</option>{{ end }}
+                        </select>
+                        {{ with index .FieldErrors "source_id" }}<p class="text-xs font-medium text-rose-600">{{ . }}</p>{{ end }}
+                        <button type="submit" class="w-full rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                            Chép, kỳ đào tạo +1
+                        </button>
+                    </form>
+                {{ else }}
+                    <p class="mt-2 text-xs text-slate-400">Chưa có học kỳ nào khác.</p>
+                {{ end }}
+            </section>
+
+            <section class="rounded-lg border border-slate-200 bg-white p-4">
+                <h2 class="text-sm font-semibold text-slate-900">Thêm một lớp</h2>
+                {{ if .Options }}
+                    <form method="post" action="/semesters/{{ $id }}/classes" class="mt-2 space-y-2">
+                        <div>
+                            <label for="class_id" class="block text-xs font-medium text-slate-600">Lớp</label>
+                            {{ $cls := .AddClassID }}
+                            <select id="class_id" name="class_id" required
+                                    class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm {{ if index .FieldErrors "class_id" }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+                                <option value="">— chọn —</option>
+                                {{ range .Options }}
+                                    <option value="{{ .ID }}" {{ if eq (print .ID) $cls }}selected{{ end }}>
+                                        {{ .Code }} · {{ .Major }}{{ if .MaxTerm }} (tới kỳ {{ .MaxTerm }}){{ else }} (ngành chưa có CTĐT){{ end }}
+                                    </option>
+                                {{ end }}
+                            </select>
+                            {{ with index .FieldErrors "class_id" }}<p class="mt-0.5 text-xs font-medium text-rose-600">{{ . }}</p>{{ end }}
+                        </div>
+                        <div>
+                            <label for="term_no" class="block text-xs font-medium text-slate-600">Kỳ đào tạo</label>
+                            {{ $term := .AddTerm }}
+                            <select id="term_no" name="term_no" required
+                                    class="mt-1 w-full rounded-md border px-2 py-1.5 text-sm {{ if index .FieldErrors "term_no" }}border-rose-400 bg-rose-50{{ else }}border-slate-300{{ end }}">
+                                {{ range .Terms }}<option value="{{ . }}" {{ if eq (print .) $term }}selected{{ end }}>{{ . }}</option>{{ end }}
+                            </select>
+                            {{ with index .FieldErrors "term_no" }}<p class="mt-0.5 text-xs font-medium text-rose-600">{{ . }}</p>{{ end }}
+                        </div>
+                        <button type="submit" class="w-full rounded-md bg-slate-900 px-3 py-1.5 text-sm font-medium text-white hover:bg-slate-700">
+                            Thêm
+                        </button>
+                    </form>
+                {{ else }}
+                    <p class="mt-2 text-xs text-slate-400">Mọi lớp đều đã nằm trong học kỳ.</p>
+                {{ end }}
+            </section>
+        </div>
+    </div>
+{{ end }}

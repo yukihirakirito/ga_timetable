@@ -245,7 +245,8 @@ var rules = map[string]rule{
 	"semester_holidays_semester_id_fkey": {field: "semester_id", save: "Học kỳ không tồn tại (có thể vừa bị xoá)"},
 	"semester_classes_semester_id_fkey":  {field: "semester_id", save: "Học kỳ không tồn tại (có thể vừa bị xoá)"},
 	// Sections are generated from semester_classes, so this fires only when a class leaves the
-	// semester while its sections are being generated. Removing the class cascades, never fails.
+	// semester while its sections are being generated. Removing the class never fails on this key:
+	// it cascades to the sections, and what can block it is the RESTRICT keys of the result tables.
 	"course_sections_semester_class_fk": {field: "class_id", save: "Lớp này không còn nằm trong học kỳ"},
 	"semester_classes_term_no_check": {
 		field: "term_no",

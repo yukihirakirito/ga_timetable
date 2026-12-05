@@ -32,6 +32,17 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /semesters/{id}/delete", h.remove)
 	mux.HandleFunc("POST /semesters/{id}/holidays", h.addHoliday)
 	mux.HandleFunc("POST /semesters/{id}/holidays/remove", h.removeHoliday)
+
+	mux.HandleFunc("GET /semesters/{id}/classes", h.classes)
+	mux.HandleFunc("POST /semesters/{id}/classes", h.addClass)
+	mux.HandleFunc("POST /semesters/{id}/classes/copy", h.copyClasses)
+	mux.HandleFunc("POST /semesters/{id}/classes/{class}/term", h.setClassTerm)
+	mux.HandleFunc("GET /semesters/{id}/classes/{class}/remove", h.confirmRemoveClass)
+	mux.HandleFunc("POST /semesters/{id}/classes/{class}/remove", h.removeClass)
+
+	mux.HandleFunc("GET /semesters/{id}/sections", h.sections)
+	mux.HandleFunc("POST /semesters/{id}/sections/generate", h.generateSections)
+	mux.HandleFunc("POST /semesters/{id}/sections/{section}/delete", h.deleteSection)
 }
 
 type pageVM struct {

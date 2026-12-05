@@ -270,6 +270,19 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     Học kỳ có run **đang công bố** thì không xoá được (câu báo: bỏ công bố trước); G5 chỉ đọc
     `published_run_id`, việc công bố thuộc G6. Trang xác nhận xoá đếm trước những gì mất theo cascade
     (G5, 2026-12-04).
+  - **Lớp trong học kỳ:** kỳ đào tạo của lớp phải từ 1 đến kỳ cuối trong chương trình đào tạo của ngành
+    (quá kỳ cuối thì lớp không có lớp-môn nào, nên bị từ chối thay vì âm thầm bị bỏ sót). Nút **chép từ
+    học kỳ khác, kỳ đào tạo +1**: một câu `INSERT … SELECT … ON CONFLICT DO NOTHING`, lớp đã học hết
+    chương trình thì bỏ qua, lớp đã có trong học kỳ giữ nguyên kỳ, bấm lại ra cùng kết quả. Đổi kỳ đào
+    tạo không tự sửa lớp-môn. Bỏ một lớp có lớp-môn đã được run xếp: Go đếm trước số run và từ chối bằng
+    câu nói về **lớp**; RESTRICT ở DB vẫn là lưới an toàn khi có run ghi xong xen vào giữa, nhưng thông
+    báo của nó nói về lớp-môn vì một ràng buộc không biết người dùng đang xoá cha nào (G5, 2026-12-04).
+  - **Trang lớp-môn của học kỳ:** so lớp-môn đang có với lớp trong học kỳ × chương trình đào tạo, chia
+    ba nhóm: khớp, thiếu (nút sinh thêm), thừa. Chỉ lớp-môn **thừa** xoá được ở đây, điều kiện "không
+    còn trong chương trình" nằm ngay trong câu DELETE; lớp-môn còn trong chương trình thì không xoá
+    (sinh viên học toàn bộ lớp-môn của lớp mình, và lần sinh sau sẽ thêm lại nó). Lớp-môn thừa đã có run
+    xếp lịch thì không có nút xoá, RESTRICT vẫn chặn nếu gửi thẳng. Sĩ số hiển thị = sinh viên của lớp +
+    lượt học thêm, như trong snapshot (G5, 2026-12-04).
   - **Xem lịch** (mốc cuối, quan trọng nhất): theo một run, chọn tuần mẫu hoặc tuần 1–15.
     1. Thời khoá biểu một đối tượng (lưới Thứ 2–7 × tiết 1–12): theo lớp, sinh viên, giảng viên, phòng, môn.
     2. Bảng tổng: mỗi hàng một đối tượng, cột 6 ngày × 12 tiết, tô màu theo môn, ô trùng tô đỏ.
