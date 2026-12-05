@@ -39,6 +39,23 @@ func (q *Queries) GetStudentByCode(ctx context.Context, code string) (Student, e
 	return i, err
 }
 
+const lastCalendarWeek = `-- name: LastCalendarWeek :one
+SELECT coalesce(max((c.date - s.start_date) / 7 + 1), 0)::int AS last_week
+FROM calendar_sessions c
+  JOIN schedule_runs r ON r.id = c.run_id
+  JOIN semesters s ON s.id = r.semester_id
+WHERE c.run_id = $1
+`
+
+// The last week holding a real session, counted like the week picker (week 1 starts on the
+// semester's start date); 0 when the run has none. Make-up sessions may fall after the study weeks.
+func (q *Queries) LastCalendarWeek(ctx context.Context, runID int64) (int32, error) {
+	row := q.db.QueryRow(ctx, lastCalendarWeek, runID)
+	var last_week int32
+	err := row.Scan(&last_week)
+	return last_week, err
+}
+
 const listCalendarSessions = `-- name: ListCalendarSessions :many
 SELECT c.section_id, cs.subject_id, su.code AS subject_code, su.name AS subject_name,
        cs.class_id, sc.code AS class_code, c.lecturer_id, l.code AS lecturer_code, l.name AS lecturer_name,
@@ -224,11 +241,56 @@ func (q *Queries) ListClassConflicts(ctx context.Context, runID int64) ([]ListCl
 	return items, nil
 }
 
+const listClassStudentSections = `-- name: ListClassStudentSections :many
+SELECT st.id AS student_id, cs.id AS section_id
+FROM students st
+  JOIN course_sections cs ON cs.class_id = st.class_id AND cs.semester_id = $1::int
+WHERE st.class_id = $2::int
+UNION
+SELECT st.id, e.section_id
+FROM students st
+  JOIN extra_enrollments e ON e.student_id = st.id
+WHERE st.class_id = $2::int
+`
+
+type ListClassStudentSectionsParams struct {
+	SemesterID int32
+	ClassID    int32
+}
+
+type ListClassStudentSectionsRow struct {
+	StudentID int32
+	SectionID int32
+}
+
+// What each student of a class attends: every section of the class in the semester, plus the
+// sections they take in other classes.
+func (q *Queries) ListClassStudentSections(ctx context.Context, arg ListClassStudentSectionsParams) ([]ListClassStudentSectionsRow, error) {
+	rows, err := q.db.Query(ctx, listClassStudentSections, arg.SemesterID, arg.ClassID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListClassStudentSectionsRow{}
+	for rows.Next() {
+		var i ListClassStudentSectionsRow
+		if err := rows.Scan(&i.StudentID, &i.SectionID); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listClassmates = `-- name: ListClassmates :many
-SELECT code, name FROM students WHERE class_id = $1 ORDER BY code
+SELECT id, code, name FROM students WHERE class_id = $1 ORDER BY code
 `
 
 type ListClassmatesRow struct {
+	ID   int32
 	Code string
 	Name string
 }
@@ -242,7 +304,7 @@ func (q *Queries) ListClassmates(ctx context.Context, classID int32) ([]ListClas
 	items := []ListClassmatesRow{}
 	for rows.Next() {
 		var i ListClassmatesRow
-		if err := rows.Scan(&i.Code, &i.Name); err != nil {
+		if err := rows.Scan(&i.ID, &i.Code, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

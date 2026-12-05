@@ -87,37 +87,17 @@ func (s *Service) Timetable(ctx context.Context, runID int64, q Query) (View, er
 		return View{}, &BadQuery{"không có loại lịch " + q.Kind}
 	}
 
-	run, err := s.store.GetRun(ctx, runID)
-	if errors.Is(err, pgx.ErrNoRows) {
-		return View{}, ErrNotFound
-	}
+	rw, err := s.loadRunWeek(ctx, runID, q.Week)
 	if err != nil {
-		return View{}, fmt.Errorf("get run %d: %w", runID, err)
+		return View{}, err
 	}
-	sem, err := s.store.GetSemester(ctx, run.SemesterID)
-	if err != nil {
-		return View{}, fmt.Errorf("get semester %d: %w", run.SemesterID, err)
-	}
-	if q.Week < 0 || q.Week > int(sem.StudyWeeks) {
-		return View{}, &BadQuery{fmt.Sprintf("tuần %d nằm ngoài 0..%d", q.Week, sem.StudyWeeks)}
-	}
+	v := View{RunID: rw.run.ID, Semester: rw.run.SemesterName, Status: rw.run.Status, Query: q, Weeks: rw.weeks}
 
-	v := View{RunID: run.ID, Semester: run.SemesterName, Status: run.Status, Query: q,
-		Weeks: weekOptions(sem.StartDate, int(sem.StudyWeeks))}
-
-	filter, err := s.resolve(ctx, run, &v)
+	filter, err := s.resolve(ctx, rw.run, &v)
 	if err != nil || v.Missing != "" {
 		return v, err
 	}
-
-	var sessions []Session
-	var monday time.Time
-	if q.Week == 0 {
-		sessions, err = s.templateSessions(ctx, runID, filter)
-	} else {
-		monday = sem.StartDate.AddDate(0, 0, 7*(q.Week-1))
-		sessions, err = s.weekSessions(ctx, runID, monday, filter)
-	}
+	sessions, err := s.sessions(ctx, rw, filter)
 	if err != nil {
 		return View{}, err
 	}
@@ -127,21 +107,85 @@ func (s *Service) Timetable(ctx context.Context, runID int64, q Query) (View, er
 	for _, x := range sessions {
 		v.Periods += x.To - x.From + 1
 	}
-	if q.Week > 0 {
-		holidays, err := s.store.ListHolidays(ctx, run.SemesterID)
-		if err != nil {
-			return View{}, fmt.Errorf("list holidays: %w", err)
-		}
-		names := make(map[time.Time]string, len(holidays))
-		for _, h := range holidays {
-			names[h.Date] = h.Name
-		}
-		for i := range v.Grid.Days {
-			d := monday.AddDate(0, 0, i)
-			v.Grid.Days[i].Date, v.Grid.Days[i].Holiday = d, names[d]
-		}
+	days, err := s.weekDays(ctx, rw)
+	if err != nil {
+		return View{}, err
+	}
+	for i := range v.Grid.Days {
+		v.Grid.Days[i].Date, v.Grid.Days[i].Holiday = days[i].Date, days[i].Holiday
 	}
 	return v, nil
+}
+
+// runWeek is what every timetable page needs to know about a run and the week it shows.
+type runWeek struct {
+	run    store.GetRunRow
+	sem    store.GetSemesterRow
+	weeks  []WeekOption
+	monday time.Time // zero for the template week
+}
+
+// loadRunWeek reads the run and checks the week against it. The last week is the later of the
+// study weeks and the last real session, so a make-up session pushed past the study weeks
+// still has a page that shows it.
+func (s *Service) loadRunWeek(ctx context.Context, runID int64, week int) (runWeek, error) {
+	run, err := s.store.GetRun(ctx, runID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return runWeek{}, ErrNotFound
+	}
+	if err != nil {
+		return runWeek{}, fmt.Errorf("get run %d: %w", runID, err)
+	}
+	sem, err := s.store.GetSemester(ctx, run.SemesterID)
+	if err != nil {
+		return runWeek{}, fmt.Errorf("get semester %d: %w", run.SemesterID, err)
+	}
+	last, err := s.store.LastCalendarWeek(ctx, runID)
+	if err != nil {
+		return runWeek{}, fmt.Errorf("last calendar week: %w", err)
+	}
+	weeks := max(int(sem.StudyWeeks), int(last))
+	if week < 0 || week > weeks {
+		return runWeek{}, &BadQuery{fmt.Sprintf("tuần %d nằm ngoài 0..%d", week, weeks)}
+	}
+	rw := runWeek{run: run, sem: sem, weeks: weekOptions(sem.StartDate, int(sem.StudyWeeks), weeks)}
+	if week > 0 {
+		rw.monday = sem.StartDate.AddDate(0, 0, 7*(week-1))
+	}
+	return rw, nil
+}
+
+// sessions reads the sessions of the week, or of the template week, that pass the filter.
+func (s *Service) sessions(ctx context.Context, rw runWeek, f filter) ([]Session, error) {
+	if rw.monday.IsZero() {
+		return s.templateSessions(ctx, rw.run.ID, f)
+	}
+	return s.weekSessions(ctx, rw.run.ID, rw.monday, f)
+}
+
+// weekDays returns Monday to Saturday with their dates and holidays; in the template week only
+// the weekdays are set.
+func (s *Service) weekDays(ctx context.Context, rw runWeek) ([]Day, error) {
+	days := make([]Day, gridDays)
+	for i := range days {
+		days[i] = Day{Weekday: i + 1, Lanes: 1}
+	}
+	if rw.monday.IsZero() {
+		return days, nil
+	}
+	holidays, err := s.store.ListHolidays(ctx, rw.run.SemesterID)
+	if err != nil {
+		return nil, fmt.Errorf("list holidays: %w", err)
+	}
+	names := make(map[time.Time]string, len(holidays))
+	for _, h := range holidays {
+		names[h.Date] = h.Name
+	}
+	for i := range days {
+		d := rw.monday.AddDate(0, 0, i)
+		days[i].Date, days[i].Holiday = d, names[d]
+	}
+	return days, nil
 }
 
 // filter holds the optional arguments shared by both session queries.
@@ -297,13 +341,17 @@ func (s *Service) PickRun(ctx context.Context) (int64, error) {
 	return *id, nil
 }
 
-func weekOptions(start time.Time, weeks int) []WeekOption {
-	out := make([]WeekOption, 0, weeks+1)
+// weekOptions lists the template week and weeks 1..last; weeks after the study weeks say so.
+func weekOptions(start time.Time, study, last int) []WeekOption {
+	out := make([]WeekOption, 0, last+1)
 	out = append(out, WeekOption{0, "Tuần mẫu"})
-	for w := 1; w <= weeks; w++ {
+	for w := 1; w <= last; w++ {
 		mon := start.AddDate(0, 0, 7*(w-1))
-		out = append(out, WeekOption{w, fmt.Sprintf("Tuần %d (%s–%s)", w,
-			mon.Format("02/01"), mon.AddDate(0, 0, 5).Format("02/01"))})
+		label := fmt.Sprintf("Tuần %d (%s–%s)", w, mon.Format("02/01"), mon.AddDate(0, 0, 5).Format("02/01"))
+		if w > study {
+			label += fmt.Sprintf(" · ngoài %d tuần học", study)
+		}
+		out = append(out, WeekOption{w, label})
 	}
 	return out
 }

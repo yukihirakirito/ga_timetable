@@ -224,7 +224,29 @@ FROM students st
 WHERE st.code = $1;
 
 -- name: ListClassmates :many
-SELECT code, name FROM students WHERE class_id = $1 ORDER BY code;
+SELECT id, code, name FROM students WHERE class_id = $1 ORDER BY code;
+
+-- name: ListClassStudentSections :many
+-- What each student of a class attends: every section of the class in the semester, plus the
+-- sections they take in other classes.
+SELECT st.id AS student_id, cs.id AS section_id
+FROM students st
+  JOIN course_sections cs ON cs.class_id = st.class_id AND cs.semester_id = sqlc.arg('semester_id')::int
+WHERE st.class_id = sqlc.arg('class_id')::int
+UNION
+SELECT st.id, e.section_id
+FROM students st
+  JOIN extra_enrollments e ON e.student_id = st.id
+WHERE st.class_id = sqlc.arg('class_id')::int;
+
+-- name: LastCalendarWeek :one
+-- The last week holding a real session, counted like the week picker (week 1 starts on the
+-- semester's start date); 0 when the run has none. Make-up sessions may fall after the study weeks.
+SELECT coalesce(max((c.date - s.start_date) / 7 + 1), 0)::int AS last_week
+FROM calendar_sessions c
+  JOIN schedule_runs r ON r.id = c.run_id
+  JOIN semesters s ON s.id = r.semester_id
+WHERE c.run_id = $1;
 
 -- name: PickTimetableRun :one
 -- The run /timetable opens: the published run of the latest semester that has one; failing

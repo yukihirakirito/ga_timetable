@@ -38,6 +38,8 @@ type Store interface {
 	GetStudentByCode(ctx context.Context, code string) (store.Student, error)
 	ListClassmates(ctx context.Context, classID int32) ([]store.ListClassmatesRow, error)
 	PickTimetableRun(ctx context.Context) (*int64, error)
+	LastCalendarWeek(ctx context.Context, runID int64) (int32, error)
+	ListClassStudentSections(ctx context.Context, arg store.ListClassStudentSectionsParams) ([]store.ListClassStudentSectionsRow, error)
 }
 
 type Service struct {
