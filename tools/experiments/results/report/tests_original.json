@@ -1,0 +1,50 @@
+[
+ {
+  "dataset": "small",
+  "n": 10,
+  "n_nonzero": 10,
+  "ga_wins": 5,
+  "ties": 0,
+  "median_diff": 0.5265486725663777,
+  "p": 0.845703125,
+  "median_diff_generous": 0.5265486725663777,
+  "p_generous": 0.845703125,
+  "cut_gap_s": 0.2565000000000026,
+  "cut_loss": 0.0,
+  "p_holm": 0.845703125,
+  "p_generous_holm": 0.845703125,
+  "verdict": "không phân biệt được"
+ },
+ {
+  "dataset": "medium",
+  "n": 10,
+  "n_nonzero": 10,
+  "ga_wins": 1,
+  "ties": 0,
+  "median_diff": 20.07616707616711,
+  "p": 0.02734375,
+  "median_diff_generous": 19.57616707616711,
+  "p_generous": 0.02734375,
+  "cut_gap_s": 0.269999999999996,
+  "cut_loss": 0.0,
+  "p_holm": 0.08203125,
+  "p_generous_holm": 0.08203125,
+  "verdict": "không phân biệt được"
+ },
+ {
+  "dataset": "large",
+  "n": 10,
+  "n_nonzero": 10,
+  "ga_wins": 4,
+  "ties": 0,
+  "median_diff": 12.391836734693868,
+  "p": 0.193359375,
+  "median_diff_generous": 12.391836734693868,
+  "p_generous": 0.193359375,
+  "cut_gap_s": 0.19350000000000023,
+  "cut_loss": 0.0,
+  "p_holm": 0.38671875,
+  "p_generous_holm": 0.38671875,
+  "verdict": "không phân biệt được"
+ }
+]

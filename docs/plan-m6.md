@@ -136,7 +136,7 @@ Mục này **không** có trong bản chốt trước khi đo: nó được thê
 một đoạn máy chậm, nhưng **trước** khi bất kỳ ai đọc bảng kết quả. Quy tắc và code (`run.py --rerun`, `select()` trong
 `analyze.py`) được commit trước lượt chạy lại.
 
-**Chuyện xảy ra.** 18:26–19:00, cả máy chậm khoảng 3 lần (nguyên nhân xem báo cáo). Đoạn này rơi đúng vào 21 lần chạy
+**Chuyện xảy ra.** 18:26–19:00, cả máy chậm khoảng 3 lần (nguyên nhân không xác định, xem cuối mục). Đoạn này rơi đúng vào 21 lần chạy
 `medium` của exp1, seed 1–6. Ở seed 2–5 GA và ILS cùng chậm, nhưng ở seed 1 GA chạy lúc máy nhanh còn ILS thì chậm,
 tức cặp đó lệch **có lợi cho GA**, đúng chiều của kết luận hấp dẫn. Vì vậy chạy lại thay vì chỉ ghi chú.
 
@@ -160,3 +160,74 @@ cùng bảng và cùng kiểm định. Hai bản cùng kết luận là bằng c
 1,001; tương quan hạng với thứ tự chạy +0,06) và chúng **không phát hiện** đoạn chậm 3 lần kéo dài 34 phút: thống kê
 trôi dạt dạng tổng hợp mù với các đoạn nhiễm cục bộ. Đoạn này chỉ thấy được trên biểu đồ. Vì vậy `analyze.py` giờ
 liệt kê từng lần chạy vượt ngưỡng.
+
+**Mẫu tính trung vị tham chiếu** (ghi thêm sau lượt chạy lại, quy tắc không đổi): trung vị thời gian DSatur của
+**exp1 + exp2 của cùng bộ**, chỉ các lần chạy có gọi DSatur (bỏ `ga_nodsatur`). Với `medium`: n = 50, trung vị
+1,76 s, ngưỡng 2,28 s; nhóm sạch 1,42–2,13 s, nhóm bị đánh dấu 3,16–6,17 s, đúng 21 lần, đúng seed 1–6. Nếu chỉ tính
+trên exp1 thì trung vị là 3,22 s và quy tắc chỉ đánh dấu 18 lần, sót ba lần ~3,2 s của seed 1 và 6.
+Lượt chạy lại: 1,38–1,50 s (0,79–0,85 × trung vị tham chiếu), không lần nào vượt ngưỡng.
+
+**Giới hạn của quy tắc.** 21/50 lần chạy trong mẫu tính trung vị bị nhiễm. Nếu quá nửa mẫu bị nhiễm thì chính trung
+vị nằm trong nhóm nhiễm và quy tắc đánh dấu thiếu. Ở đây không vượt quá nửa, nhưng đó là may chứ không phải do thiết
+kế; một lần đo sau nên lấy mốc tốc độ máy từ một phép đo riêng (ví dụ chạy DSatur một lần trước mỗi seed) thay vì từ
+chính loạt đo. Quy tắc **không** được sửa lại sau khi đã thấy kết quả.
+
+**Nguyên nhân máy chậm: không xác định.** Event Log của Windows trong 18:15–19:05 không có Defender quét hay Windows
+Update; sự kiện nguồn của driver đồ hoạ Intel (`igccservice`) có đều cả buổi tối nên không phân biệt được. Riêng
+20:50–20:59 máy vào Modern Standby giữa exp2, nhưng các lần chạy trong khoảng đó có thời gian DSatur, số lần chấm và
+khoảng cách giữa các thế hệ bình thường: `keep_awake()` đã giữ được tiến trình chạy.
+
+## Kết quả (2026-12-07)
+
+Báo cáo đầy đủ: `tools/experiments/results/report/report.md` (bảng, phụ lục loạt gốc, biểu đồ); số từng lần chạy:
+`runs.csv`; kiểm định: `tests.json`, `tests_original.json`. Dữ liệu thô: commit 8b100f0 (loạt gốc) và f954f81 (lượt
+chạy lại). Phiên điều phối đã kiểm định lại độc lập bằng code riêng (Wilcoxon chính xác, Holm), khớp cả ba bộ.
+
+**So sánh chính, GA đầy đủ vs ILS** (hiệu = GA − ILS cắt tại T, âm là GA tốt hơn):
+
+| bộ | GA thắng | trung vị hiệu | p thô | p Holm | bản nới cho GA | kết luận |
+|---|---|---|---|---|---|---|
+| small | 5/10 | +0,5 | 0,846 | 0,846 | như bản chặt | không phân biệt được |
+| medium | 1/10 | +22,4 | 0,0098 | 0,029 | như bản chặt | **ILS tốt hơn** |
+| large | 4/10 | +12,4 | 0,193 | 0,387 | như bản chặt | không phân biệt được |
+
+Cắt tại T không làm GA thiệt: trung vị phần GA mất vì bị cắt là 0 ở cả ba bộ, nên bản nới cho kết quả như bản chặt.
+
+**Loạt gốc và bản chạy lại cho kết luận khác nhau ở `medium`.** Loạt gốc: GA thắng 1/10, trung vị hiệu +20,1 (bản
+nới +19,6), p thô 0,027, Holm 0,082 → *không phân biệt được*. Bản chạy lại: 1/10, +22,4, Holm 0,029 → *ILS tốt hơn*.
+Chiều và độ lớn gần như không đổi; chỉ việc qua ngưỡng 0,05 là khác. Lý do, nói thẳng: cả hai bản chỉ có **một** hiệu
+âm (seed 6), và với 1/10 thì p của Wilcoxon chỉ phụ thuộc hạng của hiệu âm đó: loạt gốc |−22,9| đứng hạng 6 (W⁻ = 6),
+bản chạy lại |−19,9| đứng hạng 3 (W⁻ = 3). Hạng tụt chủ yếu vì seed 4 đổi từ +3,2 lên +49,6, một cặp mà GA và ILS
+**cùng** chạy chậm. Tức là p đổi vì vài hiệu dao động trong mức bình thường giữa các lần chạy, **không** phải vì sửa
+một cặp bị lệch có hệ thống: cặp seed 1 (GA chạy nhanh, ILS chạy chậm), lý do chính để chạy lại, lại dịch về phía có
+lợi cho GA (+18,7 → +13,7), ngược với dự đoán. Độ lệch chuẩn của hiệu không giảm (18,4 → 19,3). Độ lệch chuẩn của
+**mức** phạt thì giảm (GA 25,9 → 13,1; ILS 25,0 → 10,9), nhưng đó chỉ là dấu hiệu máy chậm làm bẩn mức phạt, không
+phải lý do p đổi. Kết luận "ILS tốt hơn trên `medium`" vì vậy **mong manh**; điều chắc chắn ở cả hai bản là GA không
+tốt hơn ILS ở bộ nào (GA thắng 5/10, 1/10, 4/10).
+
+**Từng bước trên trục** (mô tả, không kiểm định; thắng = bên trái tốt hơn, trung vị hiệu = trái − phải):
+
+| bộ | lai ghép: GA vs GA không lai ghép | quần thể: GA không lai ghép vs ILS | đi tiếp: ILS vs khởi động lại |
+|---|---|---|---|
+| small | 5/10, +0,5 | 5/10, +1,0 | 10/10, −33,5 |
+| medium | 6/10, −0,7 | 1/10, +25,1 | 10/10, −164,4 |
+| large | 8/10, −11,1 | 2/10, +22,9 | 10/10, −235,1 |
+
+Lai ghép có giúp một chút trên `large`; quần thể 30 tốn ngân sách nhiều hơn phần lai ghép bù lại được. GA cần 2 s /
+5 s / 13 s để khởi tạo xong quần thể (ILS: 0,2 / 1,5 / 7,3 s), và trên đường hội tụ theo thời gian ILS dẫn suốt cả
+ngân sách. Theo **số lần chấm** (không phụ thuộc máy) bức tranh như vậy: tại E = 3 922 / 4 538 / 5 042 lần chấm, trung
+vị GA 141,1 / 525,6 / 1 025,7, ILS 141,6 / 504,0 / 1 023,4. Khởi động lại từ lịch ngẫu nhiên kém xa: chỉ 12/30 lần chạy
+có lần khởi động lại nào vượt được điểm xuất phát DSatur (trên `medium` 9/10 seed kết thúc đúng bằng điểm đó).
+
+**Ablation** (5 seed, trung vị phạt tại T, `medium` / `large`): GA đầy đủ 526 / 1 035; không tìm kiếm cục bộ 614 /
+1 201; `walk_prob` = 0 528 / 1 056 (ít thế hệ hơn: 108 / 128 so với 180 / 185); không DSatur 525 / 1 050 (xuất phát
+810 / 1 964 thay vì 654 / 1 272). Mọi biến thể 0 vi phạm cứng tại T. Riêng biến thể không tìm kiếm cục bộ (không có cả
+min-conflicts) có 0 vi phạm cứng chỉ vì cá thể DSatur ban đầu đã hợp lệ ở các seed này (điểm khởi tạo < 10 000) và
+elitism giữ nó; nó là "DSatur + đột biến/lai ghép", không tự sửa được vi phạm cứng nào.
+
+**Trả lời câu hỏi của M6.** Trong cùng ngân sách thời gian, phần di truyền của GA (quần thể 30, lai ghép theo khối
+lớp, chọn lọc) **không** cho lịch tốt hơn chính phần tìm kiếm cục bộ của nó chạy lặp lại (ILS) trên bộ nào; trên
+`medium` ILS còn tốt hơn (kết luận mong manh, xem trên). Chất lượng của GA memetic đến từ phần tìm kiếm cục bộ
+(min-conflicts có bước đi ngẫu nhiên + cải thiện mềm) và từ điểm xuất phát DSatur; bỏ tìm kiếm cục bộ thì kết quả tệ
+hẳn. Kết quả này không được tinh chỉnh bên nào; ILS mượn nguyên tham số đột biến và `ls_steps` của GA.
+

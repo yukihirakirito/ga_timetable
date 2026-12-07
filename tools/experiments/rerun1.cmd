@@ -1,5 +1,5 @@
 @echo off
-rem Luot chay lai 1 cua M6 (quy tac nhiem may cham, docs/plan-m6.md). Log: toolsexperimentsesultserun1.log
+rem Luot chay lai 1 cua M6 (quy tac nhiem may cham, docs/plan-m6.md). Log: tools\experiments\results\rerun1.log
 cd /d D:\project\ga_timetable-g7
 set PYTHONIOENCODING=utf-8
 set "PATH=C:\Program Files\Git\cmd;%PATH%"
