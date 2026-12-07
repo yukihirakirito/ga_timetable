@@ -85,7 +85,7 @@ Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -
 | M3 | `dsatur.py`: baseline tham lam | ✅ |
 | M4 | `ga.py` + `localsearch.py`: GA memetic, đánh giá delta | ✅ |
 | M5 | `calendar.py`: trải tuần mẫu ra ngày thật, ngày lễ, học bù, H9 | ✅ |
-| M6 | Thực nghiệm: so sánh với tìm kiếm cục bộ lặp nhiều lần trong cùng thời gian, ablation, đường hội tụ, biểu đồ | ⏳ **Đang làm** (worktree `g7`), chủ repo mở lại 2026-12-05 |
+| M6 | Thực nghiệm: GA so với ILS trong **cùng ngân sách thời gian**, ablation, đường hội tụ, biểu đồ. Kế hoạch phân tích chốt trước khi đo; 150 lần chạy qua đêm | ✅ Trả lời: **GA không hơn ILS ở bộ nào** |
 | M7 | `worker.py` + `params.py`: hàng đợi Postgres (SKIP LOCKED), heartbeat, huỷ, job mồ côi → FAILED, ghi kết quả trong 1 transaction | ✅ |
 | M8a | Sinh viên thật: đặc tả H10, migration `000004` (`students`, `extra_enrollments`, bỏ `student_classes.size`), bộ sinh dữ liệu (5% SV học lại), snapshot **2.0** (`sections[].size`, `student_groups`) + `validate.py`, `problem.py` nạp nhóm (`group_class`, `group_extra`, `group_students`) | ✅ |
 | M8b | Solver hỗ trợ H10: `evaluate` + `violations()`, delta `Workspace.gx_cnt`, DSatur, học bù, bước đi ngẫu nhiên trong min-conflicts (`walk_prob=0.5`). Mọi lịch GA 0 vi phạm cứng kể cả H10; SQL độc lập: 0 SV trùng lịch | ✅ |
@@ -97,7 +97,7 @@ Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -
 | **G6** | Go: **xem lịch** (mốc cuối, quan trọng nhất): 4 màn hình + kiểm tra trùng lịch lớp/SV/GV/phòng, công bố run. Thứ tự: kiểm tra trùng bằng SQL (✅ `/runs/{id}/conflicts`) → lưới một đối tượng (✅ `/runs/{id}/timetable`, menu `/timetable`) → bảng tổng (✅ `/runs/{id}/overview`) → so sánh (✅ `/runs/{id}/compare`) → công bố (✅ `/runs/{id}/publish`: chỉ run DONE, 0 trùng lịch, phủ hết lớp-môn). Xem [docs/decisions.md](docs/decisions.md) §8 | ✅ |
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
-Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
+Test: **127 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
 **318 passed** cho Go (`cd admin && go test ./...`: 106 hàm test, phần còn lại là subtest), trong đó các test
 tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 71 ca: mỗi
 thông báo lỗi DB phải do PostgreSQL thật sinh ra mới được tính.
@@ -114,6 +114,16 @@ chi tiết và số trước khi có sinh viên ở [docs/decisions.md](docs/dec
 Worker trên `large`, 150 thế hệ: 116 s, 0 vi phạm cứng, 5 805 buổi lịch thật, SQL độc lập: 0 sinh viên trùng lịch.
 GA không có tìm kiếm cục bộ thì thất bại. Min-conflicts cần bước đi ngẫu nhiên (`walk_prob`) để thoát kẹt do H10.
 
+Bảng trên đo trong điều kiện tải **không ghi lại**, nên **không trộn với bảng M6** dưới đây. M6 (2026-12-07) cho GA,
+GA không lai ghép, ILS và khởi động lại **cùng ngân sách** 60 / 90 / 120 s, 10 seed, phạt tại T (trung vị, mọi lần
+chạy 0 vi phạm cứng), đo tuần tự qua đêm trên laptop cắm điện, BLAS 1 luồng, cấu hình luân phiên theo seed:
+
+| Bộ | GA đầy đủ | GA không lai ghép | ILS | Khởi động lại | GA vs ILS: GA thắng, p Holm |
+|---|---|---|---|---|---|
+| small | 141,1 | 142,1 | 141,6 | 172,6 | 5/10, 0,85 |
+| medium | 524,7 | 523,7 | 500,6 | 661,3 | 1/10, 0,029 (mong manh) |
+| large | 1 025,4 | 1 035,9 | 1 017,9 | 1 255,9 | 4/10, 0,39 |
+
 Việc còn để ngỏ:
 - Công nghệ Go đã chốt (chi tiết [docs/decisions.md](docs/decisions.md) §8): `html/template` + htmx, Tailwind
   (standalone CLI), Chart.js, sqlc + pgx/v5, santhosh-tekuri/jsonschema/v6, SSE đọc `run_progress` mỗi giây.
@@ -121,12 +131,12 @@ Việc còn để ngỏ:
   Trang tiến độ dùng một `EventSource` thuần (JSON → Chart.js), **không** dùng htmx SSE extension (G3).
   Danh mục dùng một khung chung mô tả bằng dữ liệu, bốn màn hình quan hệ viết tay; lỗi DB dịch theo **tên
   ràng buộc** chứ không dò chuỗi thông báo, hướng lỗi khoá ngoại do bên gọi cho biết (G4).
-- Câu hỏi cho M6: GA có hơn tìm kiếm cục bộ lặp nhiều lần trong cùng ngân sách thời gian không? Bảng ở §6
-  so GA 82 s với DSatur 7,9 s nên **chưa công bằng**; baseline đúng là ILS (sinh ngẫu nhiên → min-conflicts →
-  cải thiện mềm, lặp lại) với **cùng ngân sách**, vì nó có đúng phần tìm kiếm cục bộ của GA mà không có quần
-  thể và lai ghép. Thực nghiệm phải chạy **tuần tự, máy rảnh** (so theo thời gian thực sẽ sai nếu chạy song
-  song việc nặng), và báo cáo thêm một bảng theo **số lần chấm fitness** để ai chạy lại cũng ra như vậy.
-  `matplotlib` thêm vào nhóm `dev` của `solver/` để vẽ biểu đồ (chủ repo duyệt 2026-12-05).
+- M6 đã trả lời (2026-12-07; chi tiết [docs/decisions.md](docs/decisions.md) §6, báo cáo đầy đủ ở
+  `tools/experiments/results/report/report.md`, cách làm ở [docs/plan-m6.md](docs/plan-m6.md)): **GA không hơn ILS
+  trong cùng ngân sách thời gian ở bộ nào** (GA thắng 5/10, 1/10, 4/10 seed); mệnh đề này không dựa vào giá trị p
+  nào. "ILS tốt hơn trên `medium`" chỉ là mệnh đề phụ và **mong manh** (hiệu ứng cỡ một độ lệch chuẩn, 10 seed là
+  sát ngưỡng). Chất lượng của GA memetic đến từ **tìm kiếm cục bộ** và điểm xuất phát DSatur. **Không đổi mặc định
+  của solver**: GA vẫn là thuật toán của hệ thống. `matplotlib` ở nhóm `dev` của `solver/` để vẽ biểu đồ.
 - Bộ sinh dữ liệu đã phủ **mọi** môn trong chương trình đào tạo: mỗi môn có ít nhất 2 giảng viên dạy được
   (`_cover_curriculum` trong `tools/datagen/generate.py`), nên chép lớp sang kỳ sau rồi sinh lớp-môn không
   còn gặp môn không ai dạy (trước là SE401, SE402, AI501, AI502, UX301 — sửa 2026-12-05). Bước phủ dùng bộ
