@@ -76,7 +76,7 @@ cp admin/bin/tailwindcss.exe ../ga_timetable-g7/admin/bin/
 
 Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -d g7`.
 
-## Trạng thái (cập nhật 2026-12-04)
+## Trạng thái (cập nhật 2026-12-07)
 
 | Mốc | Nội dung | Trạng thái |
 |---|---|---|
@@ -99,7 +99,7 @@ Xoá sau khi đã merge: `git worktree remove ../ga_timetable-g7 && git branch -
 | G7 | Đóng gói (tuỳ chọn): Dockerfile, compose cả hệ thống, GitHub Actions, README có ảnh | ⏳ |
 
 Test: **113 passed** (`cd solver && uv run pytest`), trong đó 11 test worker cần Postgres, không có thì tự skip.
-**308 passed** cho Go (`cd admin && go test ./...`: 103 hàm test, phần còn lại là subtest), trong đó các test
+**318 passed** cho Go (`cd admin && go test ./...`: 106 hàm test, phần còn lại là subtest), trong đó các test
 tích hợp dùng `timetable_gotest_<package>`, không có DB thì tự skip. Riêng `internal/dberr` có 71 ca: mỗi
 thông báo lỗi DB phải do PostgreSQL thật sinh ra mới được tính.
 
