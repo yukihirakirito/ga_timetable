@@ -30,9 +30,12 @@ Bàn giao ngữ cảnh cho mọi phiên Claude Code làm việc trên repo này.
 - Code Go theo [docs/go-style.md](docs/go-style.md): comment và lỗi nội bộ **tiếng Anh**, chữ người dùng thấy
   tiếng Việt; comment giải thích vì sao, không kể lại code; không vạch chia phần, không nhắc mốc G/M trong code.
   Tên hàm test cũng tiếng Anh (`TestCreateRunRejectsBadParams`). Toàn bộ `admin/` đã theo quy tắc này.
-- **Git:** repo cá nhân `git@github.com:yukihirakirito/ga_timetable.git`. Chỉ commit/push khi được yêu cầu.
+- **Git:** repo cá nhân `git@github.com:yukihirakirito/ga_timetable.git`.
   Phải dùng tài khoản cá nhân (`yukihirakirito`), **không bao giờ** dùng tài khoản công ty `mor-dont`.
   Mỗi máy cần đặt riêng cho repo này `user.name`/`user.email` cá nhân và `core.sshCommand` trỏ tới SSH key cá nhân.
+  Phiên điều phối **không phải hỏi trước khi commit, merge hay push**, và được tự bảo phiên worktree commit
+  vào nhánh của nó (chủ repo giao 2026-12-07; quyền merge từ 2026-12-04). Phiên worktree vẫn **không** merge
+  vào `main` và **không** push.
 
 ## Làm song song (git worktree)
 
@@ -46,9 +49,10 @@ dùng chung lịch sử `.git`, chung PostgreSQL và DB `timetable`.
 | `D:\project\ga_timetable-g7` | `g7` | `:8087` | `g7` | M6 (thực nghiệm, chỉ Python) |
 
 Luật cho phiên trong worktree:
-- **Chỉ commit vào nhánh của mình**, khi chủ repo bảo. **Không ghi vào `main`** (không merge vào `main`,
-  không push). Chỉ phiên điều phối merge vào `main`, chủ repo đã giao toàn quyền việc này (2026-12-04);
-  nó rà soát, merge, giải xung đột và chạy lại test ở đó.
+- **Chỉ commit vào nhánh của mình**, khi chủ repo **hoặc phiên điều phối** bảo. **Không ghi vào `main`**
+  (không merge vào `main`, không push). Chỉ phiên điều phối merge vào `main` và push, chủ repo đã giao toàn
+  quyền việc này (merge 2026-12-04, push và bảo commit 2026-12-07); nó rà soát, merge, giải xung đột và chạy
+  lại test ở đó.
 - **Kéo `main` về nhánh mình** (`git merge main`) thì được, khi chủ repo hoặc phiên điều phối bảo, thường
   là ngay sau khi nhánh kia vừa được merge. Không cần `git fetch`: các worktree dùng chung `.git`.
   Không dùng `git rebase`.
