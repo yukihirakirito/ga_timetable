@@ -224,14 +224,17 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
   | Bộ | GA đầy đủ | GA không lai ghép | ILS | Khởi động lại | GA vs ILS: GA thắng, p Holm | Kết luận |
   |---|---|---|---|---|---|---|
   | small | 141,1 | 142,1 | 141,6 | 172,6 | 5/10, 0,85 | không phân biệt được |
-  | medium | 524,7 | 523,7 | **500,6** | 661,3 | 1/10, 0,029 | ILS tốt hơn (mong manh) |
+  | medium | 524,7 | 523,7 | 500,6 | 661,3 | 1/10, 0,029 | ILS tốt hơn (mong manh) |
   | large | 1 025,4 | 1 035,9 | 1 017,9 | 1 255,9 | 4/10, 0,39 | không phân biệt được |
 
   Wilcoxon signed-rank chính xác, bắt cặp theo seed, Holm trên 3 bộ. Loạt gốc của `medium` (trước khi chạy lại) cho
   1/10, p Holm 0,082, tức "không phân biệt được": cùng chiều, cùng độ lớn, chỉ khác việc qua ngưỡng, vì với một seed
   GA thắng duy nhất thì p chỉ tuỳ hạng của seed đó. Bảng theo số lần chấm fitness (không phụ thuộc máy) cho cùng
   bức tranh.
-- **Trả lời:** không. Trong cùng thời gian, GA không cho lịch tốt hơn ILS ở bộ nào. Lai ghép có giúp chút ít trong
+- **Trả lời:** không. **GA không hơn ILS ở bộ nào**: GA thắng 5/10, 1/10, 4/10 seed, không bộ nào hơn mức tung
+  đồng xu; mệnh đề này không dựa vào giá trị p nào và đúng ở cả loạt gốc lẫn bản chạy lại. "ILS tốt hơn trên
+  `medium`" chỉ là mệnh đề phụ: hiệu ứng cỡ một độ lệch chuẩn, 10 seed là sát ngưỡng, nên p treo trên hạng của một
+  seed; không thêm seed sau khi đã thấy p, muốn chắc thì làm thực nghiệm mới chốt trước cỡ mẫu. Lai ghép có giúp chút ít trong
   GA (`large`: 8/10 seed tốt hơn GA không lai ghép), nhưng quần thể 30 tốn ngân sách nhiều hơn phần đó bù lại (GA
   không lai ghép thua ILS 9/10 và 8/10 seed ở `medium`, `large`; GA mất 5–13 s chỉ để khởi tạo quần thể). Chất lượng
   của GA memetic đến từ tìm kiếm cục bộ và điểm xuất phát DSatur: bỏ tìm kiếm cục bộ thì phạt tăng 17% (`medium`)

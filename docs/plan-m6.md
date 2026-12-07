@@ -183,6 +183,17 @@ Báo cáo đầy đủ: `tools/experiments/results/report/report.md` (bảng, ph
 `runs.csv`; kiểm định: `tests.json`, `tests_original.json`. Dữ liệu thô: commit 8b100f0 (loạt gốc) và f954f81 (lượt
 chạy lại). Phiên điều phối đã kiểm định lại độc lập bằng code riêng (Wilcoxon chính xác, Holm), khớp cả ba bộ.
 
+**Mệnh đề vững** (không phụ thuộc giá trị p nào, đúng ở cả loạt gốc lẫn bản chạy lại):
+
+- **GA không hơn ILS ở bộ nào**: GA thắng 5/10 (`small`), 1/10 (`medium`), 4/10 (`large`) seed, không bộ nào tốt
+  hơn mức tung đồng xu. Riêng điều này đã trả lời câu hỏi của M6.
+- ILS thắng khởi động lại từ lịch ngẫu nhiên 10/10 seed ở cả ba bộ.
+- Bỏ tìm kiếm cục bộ thì phạt tăng 17% (`medium`) và 16% (`large`).
+- GA mất 5 s (`medium`) và 13 s (`large`) chỉ để khởi tạo xong quần thể 30; ILS xuất phát sau 1,5 s và 7,3 s.
+
+**Mệnh đề phụ, mong manh:** trên `medium` ILS tốt hơn có ý nghĩa thống kê (p Holm 0,029), nhưng ở loạt gốc thì không
+(0,082); xem giải thích bên dưới.
+
 **So sánh chính, GA đầy đủ vs ILS** (hiệu = GA − ILS cắt tại T, âm là GA tốt hơn):
 
 | bộ | GA thắng | trung vị hiệu | p thô | p Holm | bản nới cho GA | kết luận |
@@ -205,6 +216,18 @@ lợi cho GA (+18,7 → +13,7), ngược với dự đoán. Độ lệch chuẩn
 phải lý do p đổi. Kết luận "ILS tốt hơn trên `medium`" vì vậy **mong manh**; điều chắc chắn ở cả hai bản là GA không
 tốt hơn ILS ở bộ nào (GA thắng 5/10, 1/10, 4/10).
 
+**Máy chậm thêm nhiễu, không đẩy kết quả theo một chiều đoán được.** Trước khi chạy lại, cả hai phiên đều đoán máy
+chậm sẽ lệch có hệ thống: ngân sách hiệu dụng ngắn đi thì phần khởi tạo quần thể chiếm tỉ lệ lớn hơn nên GA phải tệ
+đi, và ở seed 1 (chỉ ILS chạy chậm) thì ILS phải tệ đi. Số đo bác cả hai: seed 4 chậm **cả hai bên** mà hiệu đổi từ
++3,2 lên +49,6 khi máy nhanh lại; seed 1 dịch ngược chiều dự đoán (+18,7 → +13,7). Vì vậy lý do đúng của việc chạy
+lại là **loại một tác nhân gây nhiễu đã biết** (máy chậm, phát hiện bằng một thước đo mù với fitness), chứ không phải
+**sửa một chiều lệch đã biết**: lý do thứ nhất không cần ai đoán trước kết quả sẽ đổi theo hướng nào.
+
+**Cỡ mẫu.** Hiệu GA − ILS trên `medium` có trung vị ≈ +22 và độ lệch chuẩn ≈ 19, tức hiệu ứng chỉ cỡ một độ lệch
+chuẩn; 10 seed là thiết kế sát ngưỡng, và đó là lý do p treo trên hạng của một seed. **Không** thêm seed sau khi đã
+thấy p: làm vậy là đúng cái bẫy mà phần chốt trước dựng ra để tránh. Muốn chắc về `medium` thì cần một thực nghiệm
+mới, chốt trước cỡ mẫu (ví dụ 30 seed), ghi ở mục việc còn để ngỏ.
+
 **Từng bước trên trục** (mô tả, không kiểm định; thắng = bên trái tốt hơn, trung vị hiệu = trái − phải):
 
 | bộ | lai ghép: GA vs GA không lai ghép | quần thể: GA không lai ghép vs ILS | đi tiếp: ILS vs khởi động lại |
@@ -226,8 +249,11 @@ min-conflicts) có 0 vi phạm cứng chỉ vì cá thể DSatur ban đầu đã
 elitism giữ nó; nó là "DSatur + đột biến/lai ghép", không tự sửa được vi phạm cứng nào.
 
 **Trả lời câu hỏi của M6.** Trong cùng ngân sách thời gian, phần di truyền của GA (quần thể 30, lai ghép theo khối
-lớp, chọn lọc) **không** cho lịch tốt hơn chính phần tìm kiếm cục bộ của nó chạy lặp lại (ILS) trên bộ nào; trên
-`medium` ILS còn tốt hơn (kết luận mong manh, xem trên). Chất lượng của GA memetic đến từ phần tìm kiếm cục bộ
+lớp, chọn lọc) **không** cho lịch tốt hơn chính phần tìm kiếm cục bộ của nó chạy lặp lại (ILS) trên bộ nào. (Trên
+`medium` ILS có thể còn tốt hơn, nhưng kết luận đó mong manh, xem trên.) Chất lượng của GA memetic đến từ phần tìm kiếm cục bộ
 (min-conflicts có bước đi ngẫu nhiên + cải thiện mềm) và từ điểm xuất phát DSatur; bỏ tìm kiếm cục bộ thì kết quả tệ
 hẳn. Kết quả này không được tinh chỉnh bên nào; ILS mượn nguyên tham số đột biến và `ls_steps` của GA.
 
+**Việc còn để ngỏ.** (1) Muốn biết chắc ILS có tốt hơn GA trên `medium` không: thực nghiệm mới, chốt trước cỡ mẫu
+(khoảng 30 seed), không gộp với 10 seed này. (2) Mốc tốc độ máy cho quy tắc nhiễm nên đo riêng, không lấy từ chính
+loạt đo (xem "Giới hạn của quy tắc").
