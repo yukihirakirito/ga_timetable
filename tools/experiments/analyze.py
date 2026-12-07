@@ -63,6 +63,7 @@ class Run:
     dsatur_s: float
     elapsed_s: float
     started_at: str
+    on_battery: bool      # run.py ghi máy chạy bằng pin ở đầu hoặc cuối lần chạy
     history: list
 
     def row(self) -> dict:
@@ -94,7 +95,8 @@ def load(dirs: list[Path]) -> list[Run]:
             runs[(r["dataset"], r["config"], r["seed"])] = Run(
                 r["dataset"], r["config"], r["seed"], T, c["best_fitness"], c["hard_violations"], r["fitness"],
                 T - c["t"], c["best_fitness"] - r["fitness"], h[0]["best_fitness"],
-                r.get("generations", r.get("iterations")), r["evals"], r["moves"], r["dsatur_s"], r["elapsed_s"], r["started_at"], h)
+                r.get("generations", r.get("iterations")), r["evals"], r["moves"], r["dsatur_s"], r["elapsed_s"], r["started_at"],
+                False in r.get("on_ac", {}).values(), h)
     return list(runs.values())
 
 
@@ -417,7 +419,8 @@ def drift(runs: list[Run], path: Path) -> list[str]:
             f"Tốc độ (số lần chấm / trung vị cùng bộ, cùng cấu hình) theo thứ tự chạy, {len(rs)} lần chạy: "
             f"một phần ba đầu {first:.3f}, một phần ba cuối {last:.3f}, tương quan hạng với thứ tự chạy "
             f"{rho:+.2f}. Cấu hình chạy luân phiên từng lần (run.py), nên trôi dạt nếu có cũng rải đều lên mọi "
-            f"cấu hình.\n"]
+            f"cấu hình. Lần chạy có lúc máy chạy bằng pin: "
+            f"{', '.join(f'{r.dataset}/{r.config}/s{r.seed}' for r in runs if r.on_battery) or 'không có'}.\n"]
 
 
 # --- main ------------------------------------------------------------------------------

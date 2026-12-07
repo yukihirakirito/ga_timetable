@@ -141,6 +141,24 @@ def keep_awake() -> bool:
     return bool(ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED))
 
 
+def on_ac() -> bool | None:
+    """Máy có đang cắm điện không (None: không biết). Laptop chuyển sang pin thì Windows hạ tần số CPU, nên lần chạy
+    nào có on_ac false ở đầu hoặc cuối thì thời gian đo không so được với các lần khác."""
+    if sys.platform != "win32":
+        return None
+    import ctypes
+
+    class SYSTEM_POWER_STATUS(ctypes.Structure):
+        _fields_ = [("ACLineStatus", ctypes.c_ubyte), ("BatteryFlag", ctypes.c_ubyte),
+                    ("BatteryLifePercent", ctypes.c_ubyte), ("SystemStatusFlag", ctypes.c_ubyte),
+                    ("BatteryLifeTime", ctypes.c_ulong), ("BatteryFullLifeTime", ctypes.c_ulong)]
+
+    st = SYSTEM_POWER_STATUS()
+    if not ctypes.windll.kernel32.GetSystemPowerStatus(ctypes.byref(st)):
+        return None
+    return {0: False, 1: True}.get(st.ACLineStatus)
+
+
 def plan(exp: Experiment, only: set[str] | None):
     """Cấu hình luân phiên ở từng lần chạy, không chạy theo khối: tải nền của máy (antivirus, máy nóng dần) thay đổi
     theo thời gian, chạy theo khối thì trôi dạt đó dồn hết vào một cấu hình. Thứ tự cấu hình còn được xoay theo seed
@@ -190,7 +208,9 @@ def main() -> int:
     for i, (dataset, cfg, seed, budget) in enumerate(todo, 1):
         if dataset not in problems:
             problems[dataset] = load_snapshot(SEEDS_DIR / f"{dataset}.snapshot.json")
-        rec = {**run_one(problems[dataset], dataset, cfg, seed, budget), **env}
+        ac_start = on_ac()
+        rec = {**run_one(problems[dataset], dataset, cfg, seed, budget), **env,
+               "on_ac": {"start": ac_start, "end": on_ac()}}
         path = out_dir / dataset / f"{cfg.name}_s{seed}.json"
         path.parent.mkdir(parents=True, exist_ok=True)
         tmp = path.with_suffix(".tmp")
@@ -200,6 +220,8 @@ def main() -> int:
         print(f"[{i}/{len(todo)}] {dataset:<7} {cfg.name:<12} seed {seed}: fitness {rec['fitness']:>9.1f} "
               f"(cứng {rec['hard_total']}), {steps} bước, {rec['evals']} lần chấm, {rec['elapsed_s']:.1f} s; "
               f"đã chạy {(time.perf_counter() - t0) / 60:.1f} phút", flush=True)
+        if False in rec["on_ac"].values():
+            print("  CẢNH BÁO: lần chạy này có lúc máy chạy bằng pin, thời gian đo không so được", flush=True)
     return 0
 
 
