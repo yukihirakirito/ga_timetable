@@ -45,7 +45,6 @@ dùng chung lịch sử `.git`, chung PostgreSQL và DB `timetable`.
 | Thư mục | Nhánh | `ADMIN_ADDR` | `TEST_DB_SUFFIX` | Phiên |
 |---|---|---|---|---|
 | `D:\project\ga_timetable` | `main` | `:8080` | (không đặt) | điều phối: rà soát, merge, CLAUDE.md, chạy `pytest` |
-| `D:\project\ga_timetable-g6` | `g6` | `:8086` | `g6` | G6 |
 | `D:\project\ga_timetable-g7` | `g7` | `:8087` | `g7` | M6 (thực nghiệm, chỉ Python) |
 
 Luật cho phiên trong worktree:
