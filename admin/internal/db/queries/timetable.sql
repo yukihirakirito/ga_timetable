@@ -267,3 +267,46 @@ SELECT id FROM (
 ) pick
 ORDER BY rank
 LIMIT 1;
+
+-- name: GetPublishState :one
+-- Everything the publish page weighs, for the run and for the run its semester publishes now.
+-- covered counts the sections the run schedules: sections added to the semester after the run
+-- have no session in it, and publishing it would leave their students with no timetable.
+SELECT r.id, r.semester_id, s.name AS semester_name, r.status, r.best_fitness, r.hard_violations,
+       (SELECT count(*) FROM calendar_sessions c WHERE c.run_id = r.id) AS sessions,
+       (SELECT count(*) FROM course_sections cs WHERE cs.semester_id = r.semester_id) AS sections,
+       (SELECT count(DISTINCT t.section_id) FROM template_sessions t WHERE t.run_id = r.id) AS covered,
+       s.published_run_id,
+       p.best_fitness AS published_fitness, p.hard_violations AS published_hard, p.finished_at AS published_finished_at,
+       (SELECT count(*) FROM calendar_sessions c WHERE c.run_id = p.id) AS published_sessions
+FROM schedule_runs r
+  JOIN semesters s ON s.id = r.semester_id
+  LEFT JOIN schedule_runs p ON p.id = s.published_run_id
+WHERE r.id = $1;
+
+-- name: ListUncoveredSections :many
+SELECT sc.code AS class_code, sub.code AS subject_code
+FROM schedule_runs r
+  JOIN course_sections cs ON cs.semester_id = r.semester_id
+  JOIN student_classes sc ON sc.id = cs.class_id
+  JOIN subjects sub ON sub.id = cs.subject_id
+WHERE r.id = @run_id
+  AND NOT EXISTS (SELECT 1 FROM template_sessions t WHERE t.run_id = r.id AND t.section_id = cs.id)
+ORDER BY sc.code, sub.code
+LIMIT @lim;
+
+-- name: PublishRun :execrows
+-- Compare-and-set on the run the page showed as published, NULL when none: someone publishing
+-- another run in between makes this match nothing instead of silently replacing their choice.
+UPDATE semesters s
+   SET published_run_id = r.id
+FROM schedule_runs r
+WHERE r.id = @run_id
+  AND s.id = r.semester_id
+  AND r.status = 'DONE'
+  AND s.published_run_id IS NOT DISTINCT FROM sqlc.narg('previous')::bigint;
+
+-- name: UnpublishRun :execrows
+UPDATE semesters
+   SET published_run_id = NULL
+WHERE published_run_id = $1;

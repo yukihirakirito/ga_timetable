@@ -21,6 +21,62 @@ func (q *Queries) CountSessionsWithoutRoom(ctx context.Context, runID int64) (in
 	return column_1, err
 }
 
+const getPublishState = `-- name: GetPublishState :one
+SELECT r.id, r.semester_id, s.name AS semester_name, r.status, r.best_fitness, r.hard_violations,
+       (SELECT count(*) FROM calendar_sessions c WHERE c.run_id = r.id) AS sessions,
+       (SELECT count(*) FROM course_sections cs WHERE cs.semester_id = r.semester_id) AS sections,
+       (SELECT count(DISTINCT t.section_id) FROM template_sessions t WHERE t.run_id = r.id) AS covered,
+       s.published_run_id,
+       p.best_fitness AS published_fitness, p.hard_violations AS published_hard, p.finished_at AS published_finished_at,
+       (SELECT count(*) FROM calendar_sessions c WHERE c.run_id = p.id) AS published_sessions
+FROM schedule_runs r
+  JOIN semesters s ON s.id = r.semester_id
+  LEFT JOIN schedule_runs p ON p.id = s.published_run_id
+WHERE r.id = $1
+`
+
+type GetPublishStateRow struct {
+	ID                  int64
+	SemesterID          int32
+	SemesterName        string
+	Status              string
+	BestFitness         *float64
+	HardViolations      *int32
+	Sessions            int64
+	Sections            int64
+	Covered             int64
+	PublishedRunID      *int64
+	PublishedFitness    *float64
+	PublishedHard       *int32
+	PublishedFinishedAt *time.Time
+	PublishedSessions   int64
+}
+
+// Everything the publish page weighs, for the run and for the run its semester publishes now.
+// covered counts the sections the run schedules: sections added to the semester after the run
+// have no session in it, and publishing it would leave their students with no timetable.
+func (q *Queries) GetPublishState(ctx context.Context, id int64) (GetPublishStateRow, error) {
+	row := q.db.QueryRow(ctx, getPublishState, id)
+	var i GetPublishStateRow
+	err := row.Scan(
+		&i.ID,
+		&i.SemesterID,
+		&i.SemesterName,
+		&i.Status,
+		&i.BestFitness,
+		&i.HardViolations,
+		&i.Sessions,
+		&i.Sections,
+		&i.Covered,
+		&i.PublishedRunID,
+		&i.PublishedFitness,
+		&i.PublishedHard,
+		&i.PublishedFinishedAt,
+		&i.PublishedSessions,
+	)
+	return i, err
+}
+
 const getStudentByCode = `-- name: GetStudentByCode :one
 SELECT st.id, st.code, st.name, st.class_id
 FROM students st
@@ -813,6 +869,48 @@ func (q *Queries) ListTimetableSubjects(ctx context.Context, semesterID int32) (
 	return items, nil
 }
 
+const listUncoveredSections = `-- name: ListUncoveredSections :many
+SELECT sc.code AS class_code, sub.code AS subject_code
+FROM schedule_runs r
+  JOIN course_sections cs ON cs.semester_id = r.semester_id
+  JOIN student_classes sc ON sc.id = cs.class_id
+  JOIN subjects sub ON sub.id = cs.subject_id
+WHERE r.id = $1
+  AND NOT EXISTS (SELECT 1 FROM template_sessions t WHERE t.run_id = r.id AND t.section_id = cs.id)
+ORDER BY sc.code, sub.code
+LIMIT $2
+`
+
+type ListUncoveredSectionsParams struct {
+	RunID int64
+	Lim   int32
+}
+
+type ListUncoveredSectionsRow struct {
+	ClassCode   string
+	SubjectCode string
+}
+
+func (q *Queries) ListUncoveredSections(ctx context.Context, arg ListUncoveredSectionsParams) ([]ListUncoveredSectionsRow, error) {
+	rows, err := q.db.Query(ctx, listUncoveredSections, arg.RunID, arg.Lim)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListUncoveredSectionsRow{}
+	for rows.Next() {
+		var i ListUncoveredSectionsRow
+		if err := rows.Scan(&i.ClassCode, &i.SubjectCode); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const pickTimetableRun = `-- name: PickTimetableRun :one
 SELECT id FROM (
   (SELECT s.published_run_id AS id, 0 AS rank
@@ -839,4 +937,43 @@ func (q *Queries) PickTimetableRun(ctx context.Context) (*int64, error) {
 	var id *int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const publishRun = `-- name: PublishRun :execrows
+UPDATE semesters s
+   SET published_run_id = r.id
+FROM schedule_runs r
+WHERE r.id = $1
+  AND s.id = r.semester_id
+  AND r.status = 'DONE'
+  AND s.published_run_id IS NOT DISTINCT FROM $2::bigint
+`
+
+type PublishRunParams struct {
+	RunID    int64
+	Previous *int64
+}
+
+// Compare-and-set on the run the page showed as published, NULL when none: someone publishing
+// another run in between makes this match nothing instead of silently replacing their choice.
+func (q *Queries) PublishRun(ctx context.Context, arg PublishRunParams) (int64, error) {
+	result, err := q.db.Exec(ctx, publishRun, arg.RunID, arg.Previous)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
+const unpublishRun = `-- name: UnpublishRun :execrows
+UPDATE semesters
+   SET published_run_id = NULL
+WHERE published_run_id = $1
+`
+
+func (q *Queries) UnpublishRun(ctx context.Context, publishedRunID *int64) (int64, error) {
+	result, err := q.db.Exec(ctx, unpublishRun, publishedRunID)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }

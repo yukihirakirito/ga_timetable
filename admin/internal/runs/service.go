@@ -131,6 +131,7 @@ type Row struct {
 	CreatedAt  time.Time
 	FinishedAt time.Time
 	Duration   string
+	Published  bool // the run is the published timetable of its semester
 }
 
 // List returns the latest runs. A nil semesterID means all semesters.
@@ -142,7 +143,7 @@ func (s *Service) List(ctx context.Context, semesterID *int32, limit int32) ([]R
 	out := make([]Row, 0, len(rows))
 	for _, r := range rows {
 		out = append(out, Row{
-			ID: r.ID, Semester: r.SemesterName, Status: r.Status,
+			ID: r.ID, Semester: r.SemesterName, Status: r.Status, Published: r.Published,
 			Fitness: formatFloat(r.BestFitness), Hard: formatInt(r.HardViolations),
 			Soft: formatFloat(r.SoftPenalty), CreatedAt: r.CreatedAt,
 			FinishedAt: deref(r.FinishedAt),
@@ -182,6 +183,7 @@ type Detail struct {
 	Violations       []Violation
 	Live             bool // PENDING or RUNNING: the page follows progress
 	CanCancel        bool
+	Published        bool
 }
 
 func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
@@ -213,6 +215,7 @@ func (s *Service) Get(ctx context.Context, id int64) (Detail, error) {
 		Live:  r.Status == "PENDING" || r.Status == "RUNNING",
 	}
 	out.CanCancel = out.Live
+	out.Published = r.Published
 
 	vs, err := s.store.CountRunViolations(ctx, id)
 	if err != nil {

@@ -47,7 +47,7 @@
                 <div class="text-xs text-slate-500">Lần chạy</div>
                 <div class="mt-1 text-sm font-medium tabular-nums text-slate-900">
                     <a href="/runs?semester={{ .ID }}" class="underline decoration-slate-300 hover:decoration-slate-900">{{ .Runs }}</a>
-                    {{ if .PublishedID }}<span class="ml-1 text-xs font-normal text-emerald-700">công bố #{{ .PublishedID }}</span>{{ end }}
+                    {{ if .PublishedID }}<a href="/runs/{{ .PublishedID }}" class="ml-1 text-xs font-normal text-emerald-700 underline decoration-emerald-300 hover:decoration-emerald-700">công bố #{{ .PublishedID }}</a>{{ end }}
                 </div>
             </div>
         </section>

@@ -327,6 +327,15 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     giảng viên của nó ở cùng một buổi là 2 bận); một tiết cùng rảnh khi không ai bận và ngày đó không phải ngày lễ.
     Danh sách khoảng cùng rảnh gộp tiết liền nhau và tách ở giờ trưa. `e` sai dạng thì 400; quá 4 (đánh dấu thừa ở
     bảng tổng) thì bỏ phần thừa kèm thông báo; 0 đối tượng thì hiện trang trống để thêm (G6, 2026-12-05).
+  - **Công bố** (`/runs/{id}/publish`, đặt `semesters.published_run_id`): mỗi học kỳ công bố tối đa một run. Chỉ
+    công bố được run **DONE**, solver báo 0 vi phạm cứng, kiểm tra trùng lịch bằng SQL (như `/conflicts`) ra 0 cặp
+    và 0 buổi thiếu phòng, và run **phủ hết lớp-môn hiện có** của học kỳ (đếm `template_sessions` so với
+    `course_sections`): lớp-môn sinh thêm sau khi chạy không có buổi nào, công bố run đó thì sinh viên của nó không
+    có lịch mà không ai biết. Thiếu điều kiện nào thì **chặn hẳn**, không có "vẫn công bố"; trang nêu lý do, liệt kê
+    vài lớp-môn thiếu. Trang xác nhận riêng nêu hệ quả và so fitness, vi phạm cứng, số buổi với run đang công bố.
+    Ghi bằng so-rồi-đặt (`published_run_id IS NOT DISTINCT FROM` run trang đã thấy): người khác vừa đổi thì 409 và
+    hiện lại tình trạng mới, không ghi đè. Bỏ công bố (nút trên trang run, `hx-confirm`) là idempotent: run vốn không
+    công bố thì coi như xong. Trang run, danh sách run và bốn màn hình xem lịch ghi "Đang công bố" (G6, 2026-12-07).
   - **Test:** database riêng `timetable_gotest_<package>` (Python dùng `timetable_test`). Mỗi package test
     có database riêng vì `go test ./...` chạy các package song song; dùng chung một database thì package này
     xoá database khi package kia đang dùng dở. Cùng lý do đó giữa các git worktree: mỗi worktree đặt

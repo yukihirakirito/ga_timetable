@@ -95,7 +95,8 @@ SELECT r.id, r.semester_id, s.name AS semester_name, r.status, r.params, r.worke
        (SELECT count(*) FROM template_sessions t WHERE t.run_id = r.id) AS template_sessions,
        (SELECT count(*) FROM calendar_sessions c WHERE c.run_id = r.id) AS calendar_sessions,
        -- -1 before the first generation; where the progress stream starts
-       coalesce((SELECT max(generation) FROM run_progress p WHERE p.run_id = r.id), -1)::int AS last_generation
+       coalesce((SELECT max(generation) FROM run_progress p WHERE p.run_id = r.id), -1)::int AS last_generation,
+       (s.published_run_id IS NOT DISTINCT FROM r.id) AS published
 FROM schedule_runs r
   JOIN semesters s ON s.id = r.semester_id
 WHERE r.id = $1
@@ -119,6 +120,7 @@ type GetRunRow struct {
 	TemplateSessions int64
 	CalendarSessions int64
 	LastGeneration   int32
+	Published        bool
 }
 
 // Leaves out input_snapshot on purpose: it is a few hundred KB of jsonb the page does not need.
@@ -143,6 +145,7 @@ func (q *Queries) GetRun(ctx context.Context, id int64) (GetRunRow, error) {
 		&i.TemplateSessions,
 		&i.CalendarSessions,
 		&i.LastGeneration,
+		&i.Published,
 	)
 	return i, err
 }
@@ -228,7 +231,8 @@ func (q *Queries) ListRunProgress(ctx context.Context, arg ListRunProgressParams
 
 const listRuns = `-- name: ListRuns :many
 SELECT r.id, r.semester_id, s.name AS semester_name, r.status, r.best_fitness, r.hard_violations,
-       r.soft_penalty, r.worker_id, r.created_at, r.started_at, r.finished_at
+       r.soft_penalty, r.worker_id, r.created_at, r.started_at, r.finished_at,
+       (s.published_run_id IS NOT DISTINCT FROM r.id) AS published
 FROM schedule_runs r
   JOIN semesters s ON s.id = r.semester_id
 WHERE $1::int IS NULL
@@ -254,6 +258,7 @@ type ListRunsRow struct {
 	CreatedAt      time.Time
 	StartedAt      *time.Time
 	FinishedAt     *time.Time
+	Published      bool
 }
 
 func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsRow, error) {
@@ -277,6 +282,7 @@ func (q *Queries) ListRuns(ctx context.Context, arg ListRunsParams) ([]ListRunsR
 			&i.CreatedAt,
 			&i.StartedAt,
 			&i.FinishedAt,
+			&i.Published,
 		); err != nil {
 			return nil, err
 		}

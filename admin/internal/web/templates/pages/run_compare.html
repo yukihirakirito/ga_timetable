@@ -13,6 +13,7 @@
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <span class="rounded px-2 py-1 text-sm font-medium {{ statusclass .Status }}">{{ .Status }}</span>
+                {{ template "timetable-published" .Published }}
                 <span class="text-sm text-slate-500">{{ .Semester }}</span>
             </div>
             <div class="flex items-center gap-3 text-sm">

@@ -35,3 +35,5 @@
 </td>
 {{- end }}{{ end -}}
 {{ end }}
+
+{{ define "timetable-published" }}{{ if . }}<span class="rounded bg-emerald-100 px-2 py-1 text-sm font-medium text-emerald-800" title="Lịch học kỳ đang công bố">Đang công bố</span>{{ else }}<span class="text-xs text-slate-400">chưa công bố</span>{{ end }}{{ end }}
