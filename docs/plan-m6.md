@@ -129,3 +129,34 @@ Kèm số lần chạy còn vi phạm cứng.
 lại với tham số khác rồi chọn bản đẹp. Một lần chạy bị lỗi (không phải kết quả xấu) thì chạy lại đúng seed đó và ghi
 chú. Muốn thử tinh chỉnh sau khi đã thấy kết quả thì mỗi bên cùng số lần thử, báo cáo thành bảng riêng có nhãn
 "tinh chỉnh sau khi đã thấy kết quả", không thay bảng chính.
+
+## Quy tắc nhiễm máy chậm (thêm 2026-12-07, sau loạt đo, trước khi đọc bảng)
+
+Mục này **không** có trong bản chốt trước khi đo: nó được thêm sau khi loạt qua đêm xong, khi chẩn đoán máy cho thấy
+một đoạn máy chậm, nhưng **trước** khi bất kỳ ai đọc bảng kết quả. Quy tắc và code (`run.py --rerun`, `select()` trong
+`analyze.py`) được commit trước lượt chạy lại.
+
+**Chuyện xảy ra.** 18:26–19:00, cả máy chậm khoảng 3 lần (nguyên nhân xem báo cáo). Đoạn này rơi đúng vào 21 lần chạy
+`medium` của exp1, seed 1–6. Ở seed 2–5 GA và ILS cùng chậm, nhưng ở seed 1 GA chạy lúc máy nhanh còn ILS thì chậm,
+tức cặp đó lệch **có lợi cho GA**, đúng chiều của kết luận hấp dẫn. Vì vậy chạy lại thay vì chỉ ghi chú.
+
+**Quy tắc.** Một lần chạy bị coi là *nhiễm máy chậm* khi thời gian DSatur của nó > **1,3 ×** trung vị thời gian DSatur
+của cùng bộ dữ liệu (tính trên loạt gốc exp1 + exp2, bỏ `ga_nodsatur` vì không chạy DSatur). Khi đó chạy lại **mọi
+cấu hình** của seed đó (không chỉ lần chậm), đúng thứ tự luân phiên cũ, vào `results/<thí nghiệm>-rerun1/`, và bảng
+chính dùng lượt chạy lại. Lượt chạy lại được xét bằng đúng quy tắc và đúng trung vị tham chiếu đó. Tối đa **2 lượt**:
+lượt thứ hai vẫn nhiễm thì dừng, báo cáo dữ liệu như nó có kèm ghi chú, không chạy lượt ba.
+
+**Vì sao quy tắc này không uốn được kết quả.** DSatur làm **gần như cùng một lượng việc** ở mọi cấu hình và mọi seed
+(cùng dữ liệu, cùng thuật toán, chỉ khác cách phá hoà theo seed) và chạy **trước** mọi bước tìm kiếm, nên thời gian
+của nó đo tốc độ máy và **không biết gì về fitness**. Tiêu chí loại dữ liệu mù với kết quả thì không thể dùng để chọn kết quả đẹp. Chạy lại cả seed (thay vì
+chỉ lần chậm) để việc chọn không gắn với cấu hình nào; trần 2 lượt để "chạy lại khi máy chậm" không thành "chạy lại
+tới khi vừa ý". Ngưỡng 1,3 tách rõ hai nhóm: trên loạt gốc, mọi lần bình thường nằm trong 0,8–1,2× trung vị (small 0,89–1,11,
+medium 0,81–1,21, large 0,97–1,05), các lần nhiễm từ 1,8× trở lên.
+
+**Bản gốc không bị bỏ.** Nó nằm nguyên trong git (commit 8b100f0) và được phân tích lại ở phụ lục của báo cáo với
+cùng bảng và cùng kiểm định. Hai bản cùng kết luận là bằng chứng mạnh hơn; khác nhau thì báo cáo nói thẳng ra.
+
+**Bài học về chẩn đoán.** Bản chẩn đoán đã chốt chỉ in hai con số tổng hợp (trung vị một phần ba đầu/cuối: 1,000 và
+1,001; tương quan hạng với thứ tự chạy +0,06) và chúng **không phát hiện** đoạn chậm 3 lần kéo dài 34 phút: thống kê
+trôi dạt dạng tổng hợp mù với các đoạn nhiễm cục bộ. Đoạn này chỉ thấy được trên biểu đồ. Vì vậy `analyze.py` giờ
+liệt kê từng lần chạy vượt ngưỡng.

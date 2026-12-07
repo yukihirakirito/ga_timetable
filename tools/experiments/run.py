@@ -4,12 +4,17 @@
     uv run --project solver python tools/experiments/run.py exp1 --dry-run   # in danh sách lần chạy + tổng thời gian
     uv run --project solver python tools/experiments/run.py exp1
     uv run --project solver python tools/experiments/run.py exp2
+    uv run --project solver python tools/experiments/run.py exp1 --rerun 1 --datasets medium --seeds 1-6
 
 Kết quả: tools/experiments/results/<thí nghiệm>/<bộ>/<cấu hình>_s<seed>.json. File đã có thì bỏ qua, nên dừng
 giữa chừng (Ctrl+C) rồi chạy lại là chạy tiếp. Mọi cấu hình chạy hết ngân sách thời gian: GA không dừng theo số
 thế hệ hay "không cải thiện" (đặt rất lớn), ILS chỉ dừng theo thời gian.
 
 Chạy tuần tự, lúc máy rảnh: các con số so theo thời gian thực.
+
+--rerun N (1 hoặc 2): chạy lại các seed bị máy chậm làm nhiễm (quy tắc ở docs/plan-m6.md, analyze.py tự áp dụng),
+ghi vào results/<thí nghiệm>-rerunN/, không đụng bản gốc. Chạy lại mọi cấu hình của seed, giữ đúng thứ tự luân
+phiên như lần đầu.
 """
 
 from __future__ import annotations
@@ -41,6 +46,7 @@ from solver.problem import load_snapshot
 REPO = Path(__file__).resolve().parents[2]
 SEEDS_DIR = REPO / "db" / "seeds"
 RESULTS = Path(__file__).resolve().parent / "results"
+MAX_RERUN = 2     # trần chốt trước: lượt thứ hai vẫn nhiễm thì báo cáo như vậy, không chạy lượt ba
 NEVER = 10**9   # "không giới hạn" cho số thế hệ và stagnation của GA
 
 BUDGET = {"small": 60.0, "medium": 90.0, "large": 120.0}   # giây, chốt trong docs/plan-m6.md
@@ -176,6 +182,10 @@ def main() -> int:
     ap.add_argument("experiment", choices=EXPERIMENTS)
     ap.add_argument("--only", help="chỉ chạy các cấu hình này, phân tách bằng dấu phẩy")
     ap.add_argument("--dry-run", action="store_true", help="chỉ in danh sách lần chạy")
+    ap.add_argument("--rerun", type=int, choices=range(1, MAX_RERUN + 1),
+                    help="lượt chạy lại các seed bị nhiễm máy chậm, ghi vào results/<thí nghiệm>-rerunN/")
+    ap.add_argument("--datasets", help="chỉ chạy các bộ này, phân tách bằng dấu phẩy")
+    ap.add_argument("--seeds", help="chỉ chạy các seed này, ví dụ 1-6 hoặc 1,3,5")
     ap.add_argument("--allow-dirty", action="store_true", help="cho chạy khi code chưa commit (mặc định chặn)")
     args = ap.parse_args()
     for stream in (sys.stdout, sys.stderr):
@@ -185,10 +195,22 @@ def main() -> int:
     only = set(args.only.split(",")) if args.only else None
     if only and (bad := only - set(exp.configs)):
         ap.error(f"{args.experiment} không có cấu hình {sorted(bad)}")
-    out_dir = RESULTS / args.experiment
-    todo = [(d, c, s, b) for d, c, s, b in plan(exp, only) if not (out_dir / d / f"{c.name}_s{s}.json").exists()]
+    datasets = set(args.datasets.split(",")) if args.datasets else set(exp.datasets)
+    if bad := datasets - set(exp.datasets):
+        ap.error(f"{args.experiment} không có bộ {sorted(bad)}")
+    seeds = set(exp.seeds)
+    if args.seeds:
+        seeds = set()
+        for part in args.seeds.split(","):
+            lo, _, hi = part.partition("-")
+            seeds |= set(range(int(lo), int(hi or lo) + 1))
+    if args.rerun and not (args.datasets and args.seeds):
+        ap.error("--rerun cần --datasets và --seeds: chỉ chạy lại các seed bị nhiễm")
+    name = f"{args.experiment}-rerun{args.rerun}" if args.rerun else args.experiment
+    out_dir = RESULTS / name
+    todo = [(d, c, s, b) for d, c, s, b in plan(exp, only) if d in datasets and s in seeds and not (out_dir / d / f"{c.name}_s{s}.json").exists()]
     total = sum(b for *_, b in todo)
-    print(f"{args.experiment}: {len(todo)} lần chạy còn lại, ngân sách cộng lại {total / 60:.0f} phút "
+    print(f"{name}: {len(todo)} lần chạy còn lại, ngân sách cộng lại {total / 60:.0f} phút "
           f"(chưa tính nạp dữ liệu và ghi file)")
     if args.dry_run:
         for d, c, s, b in todo:

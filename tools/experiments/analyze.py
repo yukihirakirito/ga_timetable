@@ -4,6 +4,10 @@
     uv run --project solver python tools/experiments/analyze.py          # exp1 + exp2 -> results/report/
     uv run --project solver python tools/experiments/analyze.py smoke    # thử trên dữ liệu chạy thử
 
+Lần chạy bị máy chậm làm nhiễm (quy tắc SLOW bên dưới, chốt trong docs/plan-m6.md trước khi chạy lại và trước khi
+đọc bảng) thì mọi cấu hình của seed đó được thay bằng lượt chạy lại trong results/<thí nghiệm>-rerunN/; bản gốc vẫn
+được phân tích riêng ở phụ lục.
+
 Mọi so sánh lấy kết quả **cắt tại ngân sách T** từ lịch sử từng lần chạy (điểm tốt nhất của dòng lịch sử cuối cùng có
 elapsed <= T), vì GA chỉ kiểm giờ sau mỗi thế hệ nên thường chạy lố.
 """
@@ -41,6 +45,12 @@ LABEL = {"ga": "GA đầy đủ", "ga_nox": "GA không lai ghép", "ils": "ILS",
          "ga_nols": "GA không tìm kiếm cục bộ", "ga_nowalk": "GA, walk_prob = 0", "ga_nodsatur": "GA không DSatur"}
 TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
 DATASETS = ("small", "medium", "large")
+EXPS = ("exp1", "exp2")
+MAX_RERUN = 2
+# Quy tắc nhiễm máy chậm: thời gian DSatur > SLOW x trung vị của cùng bộ (trên loạt chạy gốc). DSatur làm gần như cùng
+# một lượng việc ở mọi cấu hình và mọi seed, trước mọi bước tìm kiếm, nên đây là thước đo tốc độ máy không biết gì
+# về fitness.
+SLOW = 1.3
 
 
 # --- đọc và cắt ----------------------------------------------------------------
@@ -65,6 +75,9 @@ class Run:
     started_at: str
     on_battery: bool      # run.py ghi máy chạy bằng pin ở đầu hoặc cuối lần chạy
     history: list
+    source: str = ""      # thư mục kết quả: exp1, exp1-rerun1...
+    exp: str = ""
+    slow: float = 0.0     # dsatur_s / trung vị của bộ (0: không có DSatur để đo)
 
     def row(self) -> dict:
         d = asdict(self)
@@ -82,7 +95,7 @@ def cut(history: list[dict], key: str, limit: float) -> dict | None:
     return last
 
 
-def load(dirs: list[Path]) -> list[Run]:
+def load(dirs: list[Path], exp: str = "") -> list[Run]:
     runs = {}
     for d in dirs:
         for path in sorted(p for ds in DATASETS for p in (d / ds).glob("*.json")):
@@ -96,8 +109,52 @@ def load(dirs: list[Path]) -> list[Run]:
                 r["dataset"], r["config"], r["seed"], T, c["best_fitness"], c["hard_violations"], r["fitness"],
                 T - c["t"], c["best_fitness"] - r["fitness"], h[0]["best_fitness"],
                 r.get("generations", r.get("iterations")), r["evals"], r["moves"], r["dsatur_s"], r["elapsed_s"], r["started_at"],
-                False in r.get("on_ac", {}).values(), h)
+                False in r.get("on_ac", {}).values(), h, d.name, exp or d.name.split("-")[0])
     return list(runs.values())
+
+
+def tainted(r: Run) -> bool:
+    return r.slow > SLOW
+
+
+def select(results: Path) -> tuple[list[Run], list[Run], list[str]]:
+    """Áp quy tắc nhiễm máy chậm. Trả về (lần chạy dùng cho bảng chính, loạt gốc, các dòng ghi chú).
+    Một (thí nghiệm, bộ, seed) có lần chạy nào nhiễm thì cả nhóm được thay bằng lượt chạy lại kế tiếp (nếu đã có và
+    đủ cấu hình); tối đa MAX_RERUN lượt, lượt cuối vẫn nhiễm thì giữ nó và ghi chú."""
+    original = [r for e in EXPS if (results / e).exists() for r in load([results / e])]
+    ref = {}
+    for r in original:
+        if r.dsatur_s > 0:
+            ref.setdefault(r.dataset, []).append(r.dsatur_s)
+    ref = {ds: statistics.median(v) for ds, v in ref.items()}
+
+    def mark(rs: list[Run]) -> list[Run]:
+        for r in rs:
+            r.slow = r.dsatur_s / ref[r.dataset] if r.dsatur_s > 0 and r.dataset in ref else 0.0
+        return rs
+
+    mark(original)
+    groups = {}
+    for r in original:
+        groups.setdefault((r.exp, r.dataset, r.seed), []).append(r)
+    chosen, notes = [], []
+    for (e, ds, seed), grp in sorted(groups.items()):
+        for n in range(1, MAX_RERUN + 1):
+            if not any(map(tainted, grp)):
+                break
+            bad = ", ".join(f"{r.config} {r.slow:.1f}x" for r in grp if tainted(r))
+            d = results / f"{e}-rerun{n}"
+            redo = [r for r in mark(load([d], e)) if r.dataset == ds and r.seed == seed] if d.exists() else []
+            if {r.config for r in redo} != {r.config for r in grp}:
+                notes.append(f"{e} {ds} seed {seed}: nhiễm ({bad}), CHƯA có lượt chạy lại {n} đủ cấu hình, giữ bản đang có")
+                break
+            notes.append(f"{e} {ds} seed {seed}: nhiễm ({bad}), thay bằng lượt chạy lại {n}")
+            grp = redo
+        else:
+            if any(map(tainted, grp)):
+                notes.append(f"{e} {ds} seed {seed}: lượt chạy lại {MAX_RERUN} vẫn nhiễm, giữ nguyên (trần chốt trước)")
+        chosen += grp
+    return chosen, original, notes
 
 
 def pick(runs: list[Run], dataset: str, config: str, seeds=None) -> list[Run]:
@@ -415,7 +472,14 @@ def drift(runs: list[Run], path: Path) -> list[str]:
     third = len(rs) // 3
     first, last = statistics.median(ratio[:third]), statistics.median(ratio[-third:])
     rho = float(np.corrcoef(np.argsort(np.argsort(ratio)), np.arange(len(rs)))[0, 1])
+    slow = sorted((r for r in runs if tainted(r)), key=lambda r: r.started_at)
+    listing = "; ".join(f"{r.source} {r.dataset} {r.config} s{r.seed} ({r.slow:.1f}x, {r.started_at[11:16]})"
+                        for r in slow) or "không có"
     return ["## Chẩn đoán máy (không phải kết quả)\n",
+            f"Lần chạy nhiễm máy chậm (thời gian DSatur > {SLOW}x trung vị của bộ), cả loạt gốc lẫn lượt chạy lại: "
+            f"{listing}.\n",
+            "Hai con số tổng hợp dưới đây (trung vị một phần ba đầu/cuối, tương quan hạng) không phát hiện được đoạn "
+            "nhiễm cục bộ: chúng chỉ thấy xu hướng kéo dài cả loạt. Danh sách trên mới là phép kiểm tra.\n",
             f"Tốc độ (số lần chấm / trung vị cùng bộ, cùng cấu hình) theo thứ tự chạy, {len(rs)} lần chạy: "
             f"một phần ba đầu {first:.3f}, một phần ba cuối {last:.3f}, tương quan hạng với thứ tự chạy "
             f"{rho:+.2f}. Cấu hình chạy luân phiên từng lần (run.py), nên trôi dạt nếu có cũng rải đều lên mọi "
@@ -431,21 +495,27 @@ def main() -> int:
     source = sys.argv[1] if len(sys.argv) > 1 else "real"
     if source == "smoke":
         dirs, out = [RESULTS / "smoke"], RESULTS / "smoke" / "report"
+        runs, original, notes = load([d for d in dirs if d.exists()]), [], []
     else:
-        dirs, out = [RESULTS / "exp1", RESULTS / "exp2"], RESULTS / "report"
-    runs = load([d for d in dirs if d.exists()])
+        out = RESULTS / "report"
+        runs, original, notes = select(RESULTS)
     if not runs:
         print("Không có kết quả nào.", file=sys.stderr)
         return 1
     (out / "fig").mkdir(parents=True, exist_ok=True)
+    used = {id(r) for r in runs}
+    extra = [r for r in original if id(r) not in used]
 
     with (out / "runs.csv").open("w", newline="", encoding="utf-8") as f:
-        rows = [r.row() for r in sorted(runs, key=lambda r: (r.dataset, r.config, r.seed))]
+        everything = runs + extra
+        rows = [r.row() | {"used": id(r) in used} for r in sorted(everything, key=lambda r: (r.dataset, r.config, r.seed, r.source))]
         w = csv.DictWriter(f, fieldnames=list(rows[0]))
         w.writeheader()
         w.writerows(rows)
 
     md = [f"# Kết quả M6 ({source})\n", f"{len(runs)} lần chạy. Sinh bởi tools/experiments/analyze.py.\n"]
+    if notes:
+        md += ["Chạy lại do máy chậm (quy tắc chốt trước, xem docs/plan-m6.md):\n", *[f"- {n}" for n in notes], ""]
     part, tests = exp1_tables(runs)
     md += part
     part, E_by = evals_table(runs)
@@ -462,7 +532,14 @@ def main() -> int:
                             "số lần chấm fitness")
         if pick(runs, ds, "ga_nols"):
             ablation_plot(runs, ds, out / "fig" / f"ablation_{ds}.png")
-    md += drift(runs, out / "fig" / "drift.png")
+    if extra:
+        part, tests_orig = exp1_tables(original)
+        md += ["## Phụ lục: loạt gốc, trước khi chạy lại\n",
+               "Cùng bảng và cùng kiểm định như trên, tính trên loạt gốc (kể cả các lần chạy bị nhiễm).\n",
+               *[line.replace("## ", "### ", 1) if line.startswith("## ") else line for line in part]]
+        (out / "tests_original.json").write_text(json.dumps(tests_orig, ensure_ascii=False, indent=1),
+                                                 encoding="utf-8")
+    md += drift(runs + extra, out / "fig" / "drift.png")
     md.append("## Biểu đồ\n")
     md += [f"![{p.stem}](fig/{p.name})\n" for p in sorted((out / "fig").glob("*.png"))]
     (out / "report.md").write_text("\n".join(md), encoding="utf-8")

@@ -1,7 +1,7 @@
 @echo off
 rem Chạy M6 qua đêm: exp1 rồi exp2, tách khỏi phiên Claude. Log: tools\experiments\results\overnight.log
 rem run.py goi git de ghi commit vao moi ket qua; tien trinh chay nen khong co Git trong PATH nen phai them o day.
-rem Duong dan tren la cua may chay do (D:projectga_timetable-g7); may khac thi sua dong cd.
+rem Duong dan tren la cua may chay do (D:\project\ga_timetable-g7); may khac thi sua dong cd.
 cd /d D:\project\ga_timetable-g7
 set PYTHONIOENCODING=utf-8
 set "PATH=C:\Program Files\Git\cmd;%PATH%"
