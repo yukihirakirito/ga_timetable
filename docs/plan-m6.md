@@ -80,6 +80,12 @@ không sửa sau khi đã thấy kết quả. Nếu buộc phải sửa (ví d�
 | exp1 | `ga`, `ga_nox`, `ils`, `restart` | small, medium, large | 0–9 | 60 / 90 / 120 s |
 | exp2 | `ga_nols`, `ga_nowalk`, `ga_nodsatur` | medium, large | 0–4 | 90 / 120 s |
 
+**Thứ tự chạy luân phiên**: với mỗi bộ, mỗi seed chạy lần lượt mọi cấu hình, thứ tự cấu hình xoay theo seed. Không
+chạy theo khối (10 lần `ga` liền rồi 10 lần `ils`...), vì tải nền của máy (hai antivirus, máy nóng dần sau vài giờ)
+thay đổi theo thời gian và khi đó sẽ dồn hết vào một cấu hình. `analyze.py` vẽ thêm **chẩn đoán máy**: tốc độ từng
+lần chạy (số lần chấm / trung vị cùng bộ, cùng cấu hình) theo thứ tự chạy; chỉ để phát hiện trôi dạt, không dùng
+để kết luận.
+
 Mọi cấu hình dùng tham số mặc định (`GAParams`, ILS mượn đột biến và `ls_steps` của GA), **không tinh chỉnh bên nào**.
 GA chạy với số thế hệ và `stagnation` = 10⁹ nên luôn dùng hết T; ILS chỉ dừng theo thời gian.
 

@@ -131,11 +131,14 @@ def run_one(problem, dataset: str, cfg: Config, seed: int, budget: float) -> dic
 
 
 def plan(exp: Experiment, only: set[str] | None):
+    """Cấu hình luân phiên ở từng lần chạy, không chạy theo khối: tải nền của máy (antivirus, máy nóng dần) thay đổi
+    theo thời gian, chạy theo khối thì trôi dạt đó dồn hết vào một cấu hình. Thứ tự cấu hình còn được xoay theo seed
+    để không cấu hình nào luôn chạy đầu tiên."""
+    configs = [c for c in exp.configs if not only or c in only]
     for dataset in exp.datasets:
-        for cfg in exp.configs:
-            if only and cfg not in only:
-                continue
-            for seed in exp.seeds:
+        for i, seed in enumerate(exp.seeds):
+            k = i % len(configs)
+            for cfg in configs[k:] + configs[:k]:
                 yield dataset, CONFIGS[cfg], seed, exp.budget[dataset]
 
 

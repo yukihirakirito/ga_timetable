@@ -62,6 +62,7 @@ class Run:
     moves: int
     dsatur_s: float
     elapsed_s: float
+    started_at: str
     history: list
 
     def row(self) -> dict:
@@ -93,7 +94,7 @@ def load(dirs: list[Path]) -> list[Run]:
             runs[(r["dataset"], r["config"], r["seed"])] = Run(
                 r["dataset"], r["config"], r["seed"], T, c["best_fitness"], c["hard_violations"], r["fitness"],
                 T - c["t"], c["best_fitness"] - r["fitness"], h[0]["best_fitness"],
-                r.get("generations", r.get("iterations")), r["evals"], r["moves"], r["dsatur_s"], r["elapsed_s"], h)
+                r.get("generations", r.get("iterations")), r["evals"], r["moves"], r["dsatur_s"], r["elapsed_s"], r["started_at"], h)
     return list(runs.values())
 
 
@@ -390,6 +391,35 @@ def ablation_plot(runs: list[Run], ds: str, path: Path) -> None:
     plt.close(fig)
 
 
+def drift(runs: list[Run], path: Path) -> list[str]:
+    """Chẩn đoán máy (không phải kết quả): tốc độ của từng lần chạy = số lần chấm / số lần chấm trung vị của cùng
+    (bộ, cấu hình), vẽ theo thứ tự chạy. Máy chậm dần (nóng, antivirus) sẽ hiện thành xu hướng đi xuống.
+    Biến thể không tìm kiếm cục bộ bị loại: số lần chấm của nó phụ thuộc tiến trình tìm kiếm nhiều hơn tốc độ máy."""
+    rs = sorted((r for r in runs if r.config != "ga_nols"), key=lambda r: r.started_at)
+    if len(rs) < 6:
+        return []
+    med = {}
+    for r in rs:
+        med.setdefault((r.dataset, r.config), []).append(r.evals)
+    ratio = np.array([r.evals / statistics.median(med[(r.dataset, r.config)]) for r in rs])
+    fig, ax = plt.subplots(figsize=(7.5, 3.2), dpi=150)
+    ax.axhline(1, color=TEXT2, linewidth=1)
+    ax.scatter(range(1, len(rs) + 1), ratio, s=16, color="#257de0", edgecolor="white", linewidth=1, zorder=3)
+    style(ax, "Chẩn đoán máy: tốc độ từng lần chạy so với trung vị cùng bộ, cùng cấu hình",
+          "thứ tự chạy", "số lần chấm / trung vị")
+    fig.tight_layout()
+    fig.savefig(path)
+    plt.close(fig)
+    third = len(rs) // 3
+    first, last = statistics.median(ratio[:third]), statistics.median(ratio[-third:])
+    rho = float(np.corrcoef(np.argsort(np.argsort(ratio)), np.arange(len(rs)))[0, 1])
+    return ["## Chẩn đoán máy (không phải kết quả)\n",
+            f"Tốc độ (số lần chấm / trung vị cùng bộ, cùng cấu hình) theo thứ tự chạy, {len(rs)} lần chạy: "
+            f"một phần ba đầu {first:.3f}, một phần ba cuối {last:.3f}, tương quan hạng với thứ tự chạy "
+            f"{rho:+.2f}. Cấu hình chạy luân phiên từng lần (run.py), nên trôi dạt nếu có cũng rải đều lên mọi "
+            f"cấu hình.\n"]
+
+
 # --- main ------------------------------------------------------------------------------
 
 def main() -> int:
@@ -429,6 +459,7 @@ def main() -> int:
                             "số lần chấm fitness")
         if pick(runs, ds, "ga_nols"):
             ablation_plot(runs, ds, out / "fig" / f"ablation_{ds}.png")
+    md += drift(runs, out / "fig" / "drift.png")
     md.append("## Biểu đồ\n")
     md += [f"![{p.stem}](fig/{p.name})\n" for p in sorted((out / "fig").glob("*.png"))]
     (out / "report.md").write_text("\n".join(md), encoding="utf-8")
