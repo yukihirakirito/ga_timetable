@@ -1,0 +1,28 @@
+=== rerun1 bat dau Mon 12/07/2026 21:41:34.90 
+exp1-rerun1: 24 lần chạy còn lại, ngân sách cộng lại 36 phút (chưa tính nạp dữ liệu và ghi file)
+giữ máy thức: có
+[1/24] medium  ga_nox       seed 1: fitness     524.4 (cứng 0), 183 bước, 5154 lần chấm, 90.2 s; đã chạy 1.5 phút
+[2/24] medium  ils          seed 1: fitness     509.5 (cứng 0), 5318 bước, 5319 lần chấm, 90.0 s; đã chạy 3.0 phút
+[3/24] medium  restart      seed 1: fitness     652.3 (cứng 0), 704 bước, 705 lần chấm, 90.0 s; đã chạy 4.5 phút
+[4/24] medium  ga           seed 1: fitness     523.2 (cứng 0), 180 bước, 5070 lần chấm, 90.2 s; đã chạy 6.0 phút
+[5/24] medium  ils          seed 2: fitness     505.1 (cứng 0), 5502 bước, 5503 lần chấm, 90.0 s; đã chạy 7.5 phút
+[6/24] medium  restart      seed 2: fitness     675.6 (cứng 0), 708 bước, 709 lần chấm, 90.1 s; đã chạy 9.0 phút
+[7/24] medium  ga           seed 2: fitness     526.2 (cứng 0), 182 bước, 5126 lần chấm, 90.3 s; đã chạy 10.5 phút
+[8/24] medium  ga_nox       seed 2: fitness     523.1 (cứng 0), 189 bước, 5322 lần chấm, 90.1 s; đã chạy 12.0 phút
+[9/24] medium  restart      seed 3: fitness     640.4 (cứng 0), 704 bước, 705 lần chấm, 90.0 s; đã chạy 13.5 phút
+[10/24] medium  ga           seed 3: fitness     535.0 (cứng 0), 185 bước, 5210 lần chấm, 90.2 s; đã chạy 15.0 phút
+[11/24] medium  ga_nox       seed 3: fitness     530.1 (cứng 0), 192 bước, 5406 lần chấm, 90.4 s; đã chạy 16.5 phút
+[12/24] medium  ils          seed 3: fitness     501.4 (cứng 0), 5695 bước, 5696 lần chấm, 90.0 s; đã chạy 18.0 phút
+[13/24] medium  ga           seed 4: fitness     531.8 (cứng 0), 173 bước, 4874 lần chấm, 90.1 s; đã chạy 19.5 phút
+[14/24] medium  ga_nox       seed 4: fitness     521.0 (cứng 0), 189 bước, 5322 lần chấm, 90.1 s; đã chạy 21.0 phút
+[15/24] medium  ils          seed 4: fitness     482.2 (cứng 0), 5453 bước, 5454 lần chấm, 90.0 s; đã chạy 22.5 phút
+[16/24] medium  restart      seed 4: fitness     653.9 (cứng 0), 703 bước, 704 lần chấm, 90.0 s; đã chạy 24.0 phút
+[17/24] medium  ga_nox       seed 5: fitness     528.1 (cứng 0), 192 bước, 5406 lần chấm, 90.1 s; đã chạy 25.5 phút
+[18/24] medium  ils          seed 5: fitness     498.2 (cứng 0), 5580 bước, 5581 lần chấm, 90.0 s; đã chạy 27.0 phút
+[19/24] medium  restart      seed 5: fitness     673.4 (cứng 0), 697 bước, 698 lần chấm, 90.1 s; đã chạy 28.5 phút
+[20/24] medium  ga           seed 5: fitness     534.1 (cứng 0), 185 bước, 5210 lần chấm, 90.2 s; đã chạy 30.0 phút
+[21/24] medium  ils          seed 6: fitness     519.2 (cứng 0), 5575 bước, 5576 lần chấm, 90.0 s; đã chạy 31.5 phút
+[22/24] medium  restart      seed 6: fitness     677.6 (cứng 0), 698 bước, 699 lần chấm, 90.1 s; đã chạy 33.0 phút
+[23/24] medium  ga           seed 6: fitness     499.3 (cứng 0), 175 bước, 4930 lần chấm, 90.0 s; đã chạy 34.5 phút
+[24/24] medium  ga_nox       seed 6: fitness     505.0 (cứng 0), 188 bước, 5294 lần chấm, 90.1 s; đã chạy 36.0 phút
+=== rerun1 xong Mon 12/07/2026 22:17:38.33, ma thoat 0 

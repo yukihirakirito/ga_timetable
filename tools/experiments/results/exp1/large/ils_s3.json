@@ -1,0 +1,972 @@
+{
+ "dataset": "large",
+ "config": "ils",
+ "algorithm": "ils",
+ "note": "ILS: quần thể 1, không lai ghép, đi tiếp từ lời giải hiện tại",
+ "seed": 3,
+ "budget_s": 120.0,
+ "params": {
+  "mode": "perturb",
+  "max_iters": null,
+  "time_limit": 120.0,
+  "seed": 3,
+  "mutation_max": 3,
+  "ls_steps": 150,
+  "repair_steps": 300,
+  "init_ls_steps": 500
+ },
+ "walk_prob": 0.5,
+ "weights": {
+  "hard": 10000.0,
+  "S1": 1.0,
+  "S2": 5.0,
+  "S4": 1.0,
+  "S5": 1.0,
+  "S6": 0.5,
+  "S7": 1.0,
+  "S8": 5.0
+ },
+ "fitness": 1013.1714285714286,
+ "hard_total": 0,
+ "soft_penalty": 1013.1714285714286,
+ "hard": {
+  "H1": 0,
+  "H2": 0,
+  "H3": 0,
+  "H4": 0,
+  "H5": 0,
+  "H6": 0,
+  "H10": 0
+ },
+ "soft": {
+  "S1": 318.0,
+  "S2": 0.0,
+  "S4": 394.0,
+  "S5": 69.0,
+  "S6": 296.34285714285716,
+  "S7": 74.0,
+  "S8": 2.0
+ },
+ "elapsed_s": 120.00634749999153,
+ "stop_reason": "hết thời gian",
+ "iterations": 6063,
+ "accepted": 705,
+ "evals": 6064,
+ "moves": 1125034,
+ "dsatur_calls": 1,
+ "dsatur_s": 7.283425699992222,
+ "started_at": "2026-12-07T19:50:46+07:00",
+ "history": [
+  {
+   "iteration": 0,
+   "best_fitness": 1295.591836734694,
+   "current_fitness": 1295.591836734694,
+   "hard_violations": 0,
+   "elapsed_ms": 7333,
+   "evals": 1,
+   "moves": 588
+  },
+  {
+   "iteration": 1,
+   "best_fitness": 1289.3142857142857,
+   "current_fitness": 1289.3142857142857,
+   "hard_violations": 0,
+   "elapsed_ms": 7351,
+   "evals": 2,
+   "moves": 774
+  },
+  {
+   "iteration": 2,
+   "best_fitness": 1281.5102040816328,
+   "current_fitness": 1281.5102040816328,
+   "hard_violations": 0,
+   "elapsed_ms": 7369,
+   "evals": 3,
+   "moves": 960
+  },
+  {
+   "iteration": 3,
+   "best_fitness": 1270.9020408163265,
+   "current_fitness": 1270.9020408163265,
+   "hard_violations": 0,
+   "elapsed_ms": 7390,
+   "evals": 4,
+   "moves": 1156
+  },
+  {
+   "iteration": 6,
+   "best_fitness": 1264.4489795918366,
+   "current_fitness": 1264.4489795918366,
+   "hard_violations": 0,
+   "elapsed_ms": 7441,
+   "evals": 7,
+   "moves": 1690
+  },
+  {
+   "iteration": 7,
+   "best_fitness": 1262.4489795918366,
+   "current_fitness": 1262.4489795918366,
+   "hard_violations": 0,
+   "elapsed_ms": 7459,
+   "evals": 8,
+   "moves": 1869
+  },
+  {
+   "iteration": 9,
+   "best_fitness": 1255.4285714285716,
+   "current_fitness": 1255.4285714285716,
+   "hard_violations": 0,
+   "elapsed_ms": 7495,
+   "evals": 10,
+   "moves": 2230
+  },
+  {
+   "iteration": 11,
+   "best_fitness": 1254.8204081632653,
+   "current_fitness": 1254.8204081632653,
+   "hard_violations": 0,
+   "elapsed_ms": 7531,
+   "evals": 12,
+   "moves": 2591
+  },
+  {
+   "iteration": 13,
+   "best_fitness": 1248.995918367347,
+   "current_fitness": 1248.995918367347,
+   "hard_violations": 0,
+   "elapsed_ms": 7567,
+   "evals": 14,
+   "moves": 2959
+  },
+  {
+   "iteration": 15,
+   "best_fitness": 1247.8,
+   "current_fitness": 1247.8,
+   "hard_violations": 0,
+   "elapsed_ms": 7602,
+   "evals": 16,
+   "moves": 3317
+  },
+  {
+   "iteration": 16,
+   "best_fitness": 1243.0163265306123,
+   "current_fitness": 1243.0163265306123,
+   "hard_violations": 0,
+   "elapsed_ms": 7619,
+   "evals": 17,
+   "moves": 3497
+  },
+  {
+   "iteration": 17,
+   "best_fitness": 1217.0367346938776,
+   "current_fitness": 1217.0367346938776,
+   "hard_violations": 0,
+   "elapsed_ms": 7637,
+   "evals": 18,
+   "moves": 3680
+  },
+  {
+   "iteration": 19,
+   "best_fitness": 1212.0367346938776,
+   "current_fitness": 1212.0367346938776,
+   "hard_violations": 0,
+   "elapsed_ms": 7672,
+   "evals": 20,
+   "moves": 4037
+  },
+  {
+   "iteration": 21,
+   "best_fitness": 1210.8612244897959,
+   "current_fitness": 1210.8612244897959,
+   "hard_violations": 0,
+   "elapsed_ms": 7706,
+   "evals": 22,
+   "moves": 4393
+  },
+  {
+   "iteration": 22,
+   "best_fitness": 1192.6448979591837,
+   "current_fitness": 1192.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 7725,
+   "evals": 23,
+   "moves": 4583
+  },
+  {
+   "iteration": 26,
+   "best_fitness": 1168.057142857143,
+   "current_fitness": 1168.057142857143,
+   "hard_violations": 0,
+   "elapsed_ms": 7804,
+   "evals": 27,
+   "moves": 5331
+  },
+  {
+   "iteration": 29,
+   "best_fitness": 1161.6448979591837,
+   "current_fitness": 1161.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 7862,
+   "evals": 30,
+   "moves": 5900
+  },
+  {
+   "iteration": 35,
+   "best_fitness": 1160.4693877551022,
+   "current_fitness": 1160.4693877551022,
+   "hard_violations": 0,
+   "elapsed_ms": 7975,
+   "evals": 36,
+   "moves": 6992
+  },
+  {
+   "iteration": 41,
+   "best_fitness": 1156.0775510204082,
+   "current_fitness": 1156.0775510204082,
+   "hard_violations": 0,
+   "elapsed_ms": 8083,
+   "evals": 42,
+   "moves": 8113
+  },
+  {
+   "iteration": 45,
+   "best_fitness": 1147.8612244897959,
+   "current_fitness": 1147.8612244897959,
+   "hard_violations": 0,
+   "elapsed_ms": 8153,
+   "evals": 46,
+   "moves": 8833
+  },
+  {
+   "iteration": 47,
+   "best_fitness": 1144.8612244897959,
+   "current_fitness": 1144.8612244897959,
+   "hard_violations": 0,
+   "elapsed_ms": 8190,
+   "evals": 48,
+   "moves": 9203
+  },
+  {
+   "iteration": 53,
+   "best_fitness": 1141.8612244897959,
+   "current_fitness": 1141.8612244897959,
+   "hard_violations": 0,
+   "elapsed_ms": 8309,
+   "evals": 54,
+   "moves": 10350
+  },
+  {
+   "iteration": 76,
+   "best_fitness": 1138.057142857143,
+   "current_fitness": 1138.057142857143,
+   "hard_violations": 0,
+   "elapsed_ms": 8737,
+   "evals": 77,
+   "moves": 14522
+  },
+  {
+   "iteration": 78,
+   "best_fitness": 1137.2530612244898,
+   "current_fitness": 1137.2530612244898,
+   "hard_violations": 0,
+   "elapsed_ms": 8773,
+   "evals": 79,
+   "moves": 14881
+  },
+  {
+   "iteration": 91,
+   "best_fitness": 1136.6244897959184,
+   "current_fitness": 1136.6244897959184,
+   "hard_violations": 0,
+   "elapsed_ms": 9007,
+   "evals": 92,
+   "moves": 17246
+  },
+  {
+   "iteration": 94,
+   "best_fitness": 1135.0367346938776,
+   "current_fitness": 1135.0367346938776,
+   "hard_violations": 0,
+   "elapsed_ms": 9060,
+   "evals": 95,
+   "moves": 17790
+  },
+  {
+   "iteration": 96,
+   "best_fitness": 1131.0367346938776,
+   "current_fitness": 1131.0367346938776,
+   "hard_violations": 0,
+   "elapsed_ms": 9097,
+   "evals": 97,
+   "moves": 18156
+  },
+  {
+   "iteration": 140,
+   "best_fitness": 1129.8408163265306,
+   "current_fitness": 1129.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 9893,
+   "evals": 141,
+   "moves": 26245
+  },
+  {
+   "iteration": 148,
+   "best_fitness": 1125.8408163265306,
+   "current_fitness": 1125.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 10032,
+   "evals": 149,
+   "moves": 27710
+  },
+  {
+   "iteration": 170,
+   "best_fitness": 1123.8408163265306,
+   "current_fitness": 1123.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 10433,
+   "evals": 171,
+   "moves": 31774
+  },
+  {
+   "iteration": 185,
+   "best_fitness": 1123.0367346938776,
+   "current_fitness": 1123.0367346938776,
+   "hard_violations": 0,
+   "elapsed_ms": 10701,
+   "evals": 186,
+   "moves": 34526
+  },
+  {
+   "iteration": 195,
+   "best_fitness": 1113.6448979591837,
+   "current_fitness": 1113.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 10879,
+   "evals": 196,
+   "moves": 36357
+  },
+  {
+   "iteration": 206,
+   "best_fitness": 1103.6448979591837,
+   "current_fitness": 1103.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 11073,
+   "evals": 207,
+   "moves": 38378
+  },
+  {
+   "iteration": 210,
+   "best_fitness": 1101.6448979591837,
+   "current_fitness": 1101.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 11144,
+   "evals": 211,
+   "moves": 39099
+  },
+  {
+   "iteration": 225,
+   "best_fitness": 1099.8408163265306,
+   "current_fitness": 1099.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 11413,
+   "evals": 226,
+   "moves": 41867
+  },
+  {
+   "iteration": 228,
+   "best_fitness": 1092.8408163265306,
+   "current_fitness": 1092.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 11469,
+   "evals": 229,
+   "moves": 42427
+  },
+  {
+   "iteration": 236,
+   "best_fitness": 1091.8408163265306,
+   "current_fitness": 1091.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 11619,
+   "evals": 237,
+   "moves": 43936
+  },
+  {
+   "iteration": 400,
+   "best_fitness": 1091.6448979591837,
+   "current_fitness": 1091.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 14841,
+   "evals": 401,
+   "moves": 75039
+  },
+  {
+   "iteration": 443,
+   "best_fitness": 1090.6448979591837,
+   "current_fitness": 1090.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 15636,
+   "evals": 444,
+   "moves": 82934
+  },
+  {
+   "iteration": 515,
+   "best_fitness": 1089.6448979591837,
+   "current_fitness": 1089.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 16982,
+   "evals": 516,
+   "moves": 96160
+  },
+  {
+   "iteration": 564,
+   "best_fitness": 1088.6448979591837,
+   "current_fitness": 1088.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 17870,
+   "evals": 565,
+   "moves": 105154
+  },
+  {
+   "iteration": 629,
+   "best_fitness": 1086.6448979591837,
+   "current_fitness": 1086.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 19078,
+   "evals": 630,
+   "moves": 117072
+  },
+  {
+   "iteration": 648,
+   "best_fitness": 1085.6448979591837,
+   "current_fitness": 1085.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 19430,
+   "evals": 649,
+   "moves": 120553
+  },
+  {
+   "iteration": 668,
+   "best_fitness": 1082.6448979591837,
+   "current_fitness": 1082.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 19804,
+   "evals": 669,
+   "moves": 124223
+  },
+  {
+   "iteration": 716,
+   "best_fitness": 1079.6448979591837,
+   "current_fitness": 1079.6448979591837,
+   "hard_violations": 0,
+   "elapsed_ms": 20759,
+   "evals": 717,
+   "moves": 133174
+  },
+  {
+   "iteration": 798,
+   "best_fitness": 1078.8408163265306,
+   "current_fitness": 1078.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 22247,
+   "evals": 799,
+   "moves": 148239
+  },
+  {
+   "iteration": 829,
+   "best_fitness": 1077.8408163265306,
+   "current_fitness": 1077.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 22804,
+   "evals": 830,
+   "moves": 153903
+  },
+  {
+   "iteration": 854,
+   "best_fitness": 1073.8408163265306,
+   "current_fitness": 1073.8408163265306,
+   "hard_violations": 0,
+   "elapsed_ms": 23245,
+   "evals": 855,
+   "moves": 158506
+  },
+  {
+   "iteration": 864,
+   "best_fitness": 1072.8612244897959,
+   "current_fitness": 1072.8612244897959,
+   "hard_violations": 0,
+   "elapsed_ms": 23429,
+   "evals": 865,
+   "moves": 160371
+  },
+  {
+   "iteration": 871,
+   "best_fitness": 1068.2122448979592,
+   "current_fitness": 1068.2122448979592,
+   "hard_violations": 0,
+   "elapsed_ms": 23556,
+   "evals": 872,
+   "moves": 161662
+  },
+  {
+   "iteration": 877,
+   "best_fitness": 1067.2122448979592,
+   "current_fitness": 1067.2122448979592,
+   "hard_violations": 0,
+   "elapsed_ms": 23659,
+   "evals": 878,
+   "moves": 162748
+  },
+  {
+   "iteration": 894,
+   "best_fitness": 1067.1918367346939,
+   "current_fitness": 1067.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 23953,
+   "evals": 895,
+   "moves": 165860
+  },
+  {
+   "iteration": 898,
+   "best_fitness": 1065.1918367346939,
+   "current_fitness": 1065.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 24027,
+   "evals": 899,
+   "moves": 166599
+  },
+  {
+   "iteration": 909,
+   "best_fitness": 1064.1918367346939,
+   "current_fitness": 1064.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 24230,
+   "evals": 910,
+   "moves": 168615
+  },
+  {
+   "iteration": 925,
+   "best_fitness": 1063.1918367346939,
+   "current_fitness": 1063.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 24522,
+   "evals": 926,
+   "moves": 171546
+  },
+  {
+   "iteration": 1051,
+   "best_fitness": 1062.1918367346939,
+   "current_fitness": 1062.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 26959,
+   "evals": 1052,
+   "moves": 195113
+  },
+  {
+   "iteration": 1149,
+   "best_fitness": 1061.1918367346939,
+   "current_fitness": 1061.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 28838,
+   "evals": 1150,
+   "moves": 213395
+  },
+  {
+   "iteration": 1180,
+   "best_fitness": 1060.1918367346939,
+   "current_fitness": 1060.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 29387,
+   "evals": 1181,
+   "moves": 219133
+  },
+  {
+   "iteration": 1323,
+   "best_fitness": 1059.1918367346939,
+   "current_fitness": 1059.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 32020,
+   "evals": 1324,
+   "moves": 245399
+  },
+  {
+   "iteration": 1475,
+   "best_fitness": 1058.3877551020407,
+   "current_fitness": 1058.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 34802,
+   "evals": 1476,
+   "moves": 273342
+  },
+  {
+   "iteration": 1573,
+   "best_fitness": 1057.3877551020407,
+   "current_fitness": 1057.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 36960,
+   "evals": 1574,
+   "moves": 292859
+  },
+  {
+   "iteration": 1586,
+   "best_fitness": 1054.3877551020407,
+   "current_fitness": 1054.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 37201,
+   "evals": 1587,
+   "moves": 295274
+  },
+  {
+   "iteration": 1760,
+   "best_fitness": 1053.3877551020407,
+   "current_fitness": 1053.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 40287,
+   "evals": 1761,
+   "moves": 327256
+  },
+  {
+   "iteration": 1865,
+   "best_fitness": 1052.3877551020407,
+   "current_fitness": 1052.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 42246,
+   "evals": 1866,
+   "moves": 346527
+  },
+  {
+   "iteration": 1879,
+   "best_fitness": 1051.3877551020407,
+   "current_fitness": 1051.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 42510,
+   "evals": 1880,
+   "moves": 349100
+  },
+  {
+   "iteration": 2250,
+   "best_fitness": 1050.3877551020407,
+   "current_fitness": 1050.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 49398,
+   "evals": 2251,
+   "moves": 417542
+  },
+  {
+   "iteration": 2264,
+   "best_fitness": 1049.3877551020407,
+   "current_fitness": 1049.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 49643,
+   "evals": 2265,
+   "moves": 420058
+  },
+  {
+   "iteration": 2383,
+   "best_fitness": 1047.3877551020407,
+   "current_fitness": 1047.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 51789,
+   "evals": 2384,
+   "moves": 441878
+  },
+  {
+   "iteration": 2430,
+   "best_fitness": 1046.3877551020407,
+   "current_fitness": 1046.3877551020407,
+   "hard_violations": 0,
+   "elapsed_ms": 52635,
+   "evals": 2431,
+   "moves": 450518
+  },
+  {
+   "iteration": 2538,
+   "best_fitness": 1045.387755102041,
+   "current_fitness": 1045.387755102041,
+   "hard_violations": 0,
+   "elapsed_ms": 54599,
+   "evals": 2539,
+   "moves": 470250
+  },
+  {
+   "iteration": 2726,
+   "best_fitness": 1044.387755102041,
+   "current_fitness": 1044.387755102041,
+   "hard_violations": 0,
+   "elapsed_ms": 58193,
+   "evals": 2727,
+   "moves": 505441
+  },
+  {
+   "iteration": 2829,
+   "best_fitness": 1043.387755102041,
+   "current_fitness": 1043.387755102041,
+   "hard_violations": 0,
+   "elapsed_ms": 60037,
+   "evals": 2830,
+   "moves": 524261
+  },
+  {
+   "iteration": 2881,
+   "best_fitness": 1039.387755102041,
+   "current_fitness": 1039.387755102041,
+   "hard_violations": 0,
+   "elapsed_ms": 61022,
+   "evals": 2882,
+   "moves": 533787
+  },
+  {
+   "iteration": 2946,
+   "best_fitness": 1037.387755102041,
+   "current_fitness": 1037.387755102041,
+   "hard_violations": 0,
+   "elapsed_ms": 62234,
+   "evals": 2947,
+   "moves": 545711
+  },
+  {
+   "iteration": 3024,
+   "best_fitness": 1034.387755102041,
+   "current_fitness": 1034.387755102041,
+   "hard_violations": 0,
+   "elapsed_ms": 63656,
+   "evals": 3025,
+   "moves": 559974
+  },
+  {
+   "iteration": 3037,
+   "best_fitness": 1034.1918367346939,
+   "current_fitness": 1034.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 63893,
+   "evals": 3038,
+   "moves": 562378
+  },
+  {
+   "iteration": 3174,
+   "best_fitness": 1033.995918367347,
+   "current_fitness": 1033.995918367347,
+   "hard_violations": 0,
+   "elapsed_ms": 66425,
+   "evals": 3175,
+   "moves": 587629
+  },
+  {
+   "iteration": 3204,
+   "best_fitness": 1032.995918367347,
+   "current_fitness": 1032.995918367347,
+   "hard_violations": 0,
+   "elapsed_ms": 66992,
+   "evals": 3205,
+   "moves": 593094
+  },
+  {
+   "iteration": 3242,
+   "best_fitness": 1032.1918367346939,
+   "current_fitness": 1032.1918367346939,
+   "hard_violations": 0,
+   "elapsed_ms": 67677,
+   "evals": 3243,
+   "moves": 600070
+  },
+  {
+   "iteration": 3287,
+   "best_fitness": 1032.1714285714286,
+   "current_fitness": 1032.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 68518,
+   "evals": 3288,
+   "moves": 608381
+  },
+  {
+   "iteration": 3573,
+   "best_fitness": 1031.1714285714286,
+   "current_fitness": 1031.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 73619,
+   "evals": 3574,
+   "moves": 660838
+  },
+  {
+   "iteration": 3630,
+   "best_fitness": 1030.1714285714286,
+   "current_fitness": 1030.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 74623,
+   "evals": 3631,
+   "moves": 671270
+  },
+  {
+   "iteration": 3837,
+   "best_fitness": 1029.1510204081633,
+   "current_fitness": 1029.1510204081633,
+   "hard_violations": 0,
+   "elapsed_ms": 78423,
+   "evals": 3838,
+   "moves": 709295
+  },
+  {
+   "iteration": 3950,
+   "best_fitness": 1028.3673469387754,
+   "current_fitness": 1028.3673469387754,
+   "hard_violations": 0,
+   "elapsed_ms": 80443,
+   "evals": 3951,
+   "moves": 730121
+  },
+  {
+   "iteration": 3962,
+   "best_fitness": 1027.3673469387754,
+   "current_fitness": 1027.3673469387754,
+   "hard_violations": 0,
+   "elapsed_ms": 80657,
+   "evals": 3963,
+   "moves": 732320
+  },
+  {
+   "iteration": 4009,
+   "best_fitness": 1025.3673469387754,
+   "current_fitness": 1025.3673469387754,
+   "hard_violations": 0,
+   "elapsed_ms": 81501,
+   "evals": 4010,
+   "moves": 740906
+  },
+  {
+   "iteration": 4072,
+   "best_fitness": 1024.3673469387754,
+   "current_fitness": 1024.3673469387754,
+   "hard_violations": 0,
+   "elapsed_ms": 82651,
+   "evals": 4073,
+   "moves": 752578
+  },
+  {
+   "iteration": 4093,
+   "best_fitness": 1024.1714285714286,
+   "current_fitness": 1024.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 83226,
+   "evals": 4094,
+   "moves": 757265
+  },
+  {
+   "iteration": 4107,
+   "best_fitness": 1023.1714285714286,
+   "current_fitness": 1023.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 83671,
+   "evals": 4108,
+   "moves": 760656
+  },
+  {
+   "iteration": 4375,
+   "best_fitness": 1022.1714285714286,
+   "current_fitness": 1022.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 88667,
+   "evals": 4376,
+   "moves": 810622
+  },
+  {
+   "iteration": 4439,
+   "best_fitness": 1021.1714285714286,
+   "current_fitness": 1021.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 89818,
+   "evals": 4440,
+   "moves": 822393
+  },
+  {
+   "iteration": 4443,
+   "best_fitness": 1020.1714285714286,
+   "current_fitness": 1020.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 89888,
+   "evals": 4444,
+   "moves": 823135
+  },
+  {
+   "iteration": 4678,
+   "best_fitness": 1019.1714285714286,
+   "current_fitness": 1019.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 94106,
+   "evals": 4679,
+   "moves": 866195
+  },
+  {
+   "iteration": 4684,
+   "best_fitness": 1017.1714285714286,
+   "current_fitness": 1017.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 94215,
+   "evals": 4685,
+   "moves": 867297
+  },
+  {
+   "iteration": 5268,
+   "best_fitness": 1016.1714285714286,
+   "current_fitness": 1016.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 104904,
+   "evals": 5269,
+   "moves": 975135
+  },
+  {
+   "iteration": 5627,
+   "best_fitness": 1015.1714285714286,
+   "current_fitness": 1015.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 111675,
+   "evals": 5628,
+   "moves": 1042470
+  },
+  {
+   "iteration": 5697,
+   "best_fitness": 1014.1714285714286,
+   "current_fitness": 1014.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 112953,
+   "evals": 5698,
+   "moves": 1055357
+  },
+  {
+   "iteration": 5762,
+   "best_fitness": 1013.1714285714286,
+   "current_fitness": 1013.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 114277,
+   "evals": 5763,
+   "moves": 1068221
+  },
+  {
+   "iteration": 6063,
+   "best_fitness": 1013.1714285714286,
+   "current_fitness": 1013.1714285714286,
+   "hard_violations": 0,
+   "elapsed_ms": 120006,
+   "evals": 6064,
+   "moves": 1125034
+  }
+ ],
+ "git": {
+  "commit": "4072fa1a455edaa04ab8a7501c3c2250def0af2e",
+  "dirty": false
+ },
+ "machine": {
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "cpu_count": 12,
+  "python": "3.12.4",
+  "numpy": "2.5.4",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1"
+  }
+ },
+ "on_ac": {
+  "start": true,
+  "end": true
+ }
+}

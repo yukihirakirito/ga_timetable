@@ -29,6 +29,8 @@ from .evaluate import Weights, extra_counts
 from .problem import Problem
 from .schedule import Schedule
 
+WALK_PROB = 0.5   # mặc định của repair(), xem docstring ở đó
+
 
 class Workspace:
     def __init__(self, problem: Problem, schedule: Schedule, weights: Weights | None = None):
@@ -61,6 +63,9 @@ class Workspace:
         self.lect_day = np.bincount(ev_lect * nd + day, minlength=p.n_lecturers * nd).reshape(p.n_lecturers, nd)
         self.load = np.bincount(self.lecturer, weights=p.sec_weekly, minlength=p.n_lecturers)
         self.target_ratio = self.load.sum() / p.lect_max.sum()
+        # Số lần thử dời buổi / đổi giảng viên đã tính chi phí. Thước đo công sức không phụ thuộc máy (M6),
+        # bên cạnh số lần gọi evaluate(): mỗi con của GA chỉ chấm 1 lần nhưng thử dời hàng trăm lần.
+        self.moves = 0
 
     def schedule(self) -> Schedule:
         return Schedule(self.lecturer.copy(), self.start.copy())
@@ -174,6 +179,7 @@ class Workspace:
         """
         p = self.p
         L = int(p.ev_len[e])
+        self.moves += 1
         self._apply(e, -1)
         cost = self._position_costs(e)
         cur = p.start_index[L][int(self.start[e])]
@@ -196,6 +202,7 @@ class Workspace:
         cands = p.sec_candidates[s]
         if len(cands) < 2:
             return 0.0
+        self.moves += 1
         events = p.sec_events[s]
         cur = int(self.lecturer[s])
         weekly = p.sec_weekly[s]
@@ -229,7 +236,7 @@ class Workspace:
 
 
 def repair(ws: Workspace, rng: np.random.Generator, max_steps: int = 200, lecturer_prob: float = 0.3,
-           walk_prob: float = 0.5) -> int:
+           walk_prob: float = WALK_PROB) -> int:
     """Min-conflicts: chọn ngẫu nhiên một buổi đang xung đột, dời nó (hoặc đổi giảng viên) tới chỗ rẻ nhất.
     Dừng khi hết xung đột hoặc hết bước. Trả về số buổi còn xung đột.
 

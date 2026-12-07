@@ -1,0 +1,99 @@
+{
+ "dataset": "medium",
+ "config": "restart",
+ "algorithm": "ils",
+ "note": "khởi động lại từ lịch ngẫu nhiên, giữ tốt nhất",
+ "seed": 4,
+ "budget_s": 90.0,
+ "params": {
+  "mode": "restart",
+  "max_iters": null,
+  "time_limit": 90.0,
+  "seed": 4,
+  "mutation_max": 3,
+  "ls_steps": 150,
+  "repair_steps": 300,
+  "init_ls_steps": 500
+ },
+ "walk_prob": 0.5,
+ "weights": {
+  "hard": 10000.0,
+  "S1": 1.0,
+  "S2": 5.0,
+  "S4": 1.0,
+  "S5": 1.0,
+  "S6": 0.5,
+  "S7": 1.0,
+  "S8": 5.0
+ },
+ "fitness": 653.8820638820639,
+ "hard_total": 0,
+ "soft_penalty": 653.8820638820639,
+ "hard": {
+  "H1": 0,
+  "H2": 0,
+  "H3": 0,
+  "H4": 0,
+  "H5": 0,
+  "H6": 0,
+  "H10": 0
+ },
+ "soft": {
+  "S1": 161.0,
+  "S2": 1.0,
+  "S4": 227.0,
+  "S5": 37.0,
+  "S6": 233.7641277641278,
+  "S7": 62.0,
+  "S8": 9.0
+ },
+ "elapsed_s": 90.3326659000013,
+ "stop_reason": "hết thời gian",
+ "iterations": 168,
+ "accepted": 0,
+ "evals": 169,
+ "moves": 181463,
+ "dsatur_calls": 1,
+ "dsatur_s": 5.448367300006794,
+ "started_at": "2026-12-07T18:49:11+07:00",
+ "history": [
+  {
+   "iteration": 0,
+   "best_fitness": 653.8820638820639,
+   "current_fitness": 653.8820638820639,
+   "hard_violations": 0,
+   "elapsed_ms": 5637,
+   "evals": 1,
+   "moves": 613
+  },
+  {
+   "iteration": 168,
+   "best_fitness": 653.8820638820639,
+   "current_fitness": 10973.06633906634,
+   "hard_violations": 0,
+   "elapsed_ms": 90332,
+   "evals": 169,
+   "moves": 181463
+  }
+ ],
+ "git": {
+  "commit": "4072fa1a455edaa04ab8a7501c3c2250def0af2e",
+  "dirty": false
+ },
+ "machine": {
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "cpu_count": 12,
+  "python": "3.12.4",
+  "numpy": "2.5.4",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1"
+  }
+ },
+ "on_ac": {
+  "start": true,
+  "end": true
+ }
+}

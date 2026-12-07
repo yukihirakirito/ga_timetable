@@ -188,6 +188,8 @@ Phạt cứng 10 000 do người dùng chốt; nếu tổng phạt mềm của m
   GA (khởi tạo từ DSatur + min-conflicts) sửa hết. Phạt mềm tăng 3–9% vì ràng buộc chặt hơn.
   Worker trên `large` (150 thế hệ): DONE, 0 vi phạm cứng; kiểm tra độc lập bằng SQL (dựng lịch từng sinh viên từ
   `students` + `extra_enrollments`): **0 cặp trùng trên 191 410 buổi-sinh viên**.
+  *Ghi chú (M6):* các bảng thời gian/kết quả ở trên (M3, M4, M8b) đo trong điều kiện tải máy **không ghi lại**, có
+  thể song song với việc khác; đừng so trực tiếp với số đo M6 bên dưới.
 
 **Giai đoạn 2: trải ra lịch thật**
 
@@ -205,6 +207,42 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
   (kết thúc muộn nhất 14/11), nên không ảnh hưởng. Học bù và H9 được kiểm chứng bằng test với môn kín 15 tuần.
 
 **Thực nghiệm:** nhiều seed (trung bình ± độ lệch), đường hội tụ, so với DSatur, ablation (memetic, đánh giá delta).
+
+**Kết quả M6 (2026-12-07)** — cách làm và phân tích chốt trước khi đo ở [plan-m6.md](plan-m6.md), báo cáo đầy đủ ở
+`tools/experiments/results/report/report.md`.
+
+- Câu hỏi: phần di truyền của GA (quần thể 30, lai ghép theo khối lớp, chọn lọc) có hơn chính phần tìm kiếm cục bộ của
+  nó chạy lặp lại trong **cùng ngân sách thời gian** không? Baseline: ILS = GA quần thể 1 không lai ghép (đột biến →
+  min-conflicts → cải thiện mềm 150 bước → min-conflicts, nhận nếu không tệ hơn), xuất phát từ đúng cá thể DSatur của
+  GA cùng seed. Thêm `ils.py` và lệnh `solver ils`.
+- Điều kiện đo: chạy tuần tự qua đêm trên một laptop cắm điện, BLAS 1 luồng, cấu hình luân phiên theo seed, mọi cấu
+  hình tham số mặc định, ngân sách 60 / 90 / 120 s (small / medium / large), 10 seed; kết quả cắt tại T theo lịch sử.
+  Một đoạn máy chậm 34 phút làm nhiễm 21 lần chạy `medium`; chạy lại theo quy tắc chốt trước (thời gian DSatur
+  > 1,3 × trung vị), bản gốc giữ ở phụ lục.
+- Phạt tại T, trung vị 10 seed (mọi lần chạy 0 vi phạm cứng):
+
+  | Bộ | GA đầy đủ | GA không lai ghép | ILS | Khởi động lại | GA vs ILS: GA thắng, p Holm | Kết luận |
+  |---|---|---|---|---|---|---|
+  | small | 141,1 | 142,1 | 141,6 | 172,6 | 5/10, 0,85 | không phân biệt được |
+  | medium | 524,7 | 523,7 | 500,6 | 661,3 | 1/10, 0,029 | ILS tốt hơn (mong manh) |
+  | large | 1 025,4 | 1 035,9 | 1 017,9 | 1 255,9 | 4/10, 0,39 | không phân biệt được |
+
+  Wilcoxon signed-rank chính xác, bắt cặp theo seed, Holm trên 3 bộ. Loạt gốc của `medium` (trước khi chạy lại) cho
+  1/10, p Holm 0,082, tức "không phân biệt được": cùng chiều, cùng độ lớn, chỉ khác việc qua ngưỡng, vì với một seed
+  GA thắng duy nhất thì p chỉ tuỳ hạng của seed đó. Bảng theo số lần chấm fitness (không phụ thuộc máy) cho cùng
+  bức tranh.
+- **Trả lời:** không. **GA không hơn ILS ở bộ nào**: GA thắng 5/10, 1/10, 4/10 seed, không bộ nào hơn mức tung
+  đồng xu; mệnh đề này không dựa vào giá trị p nào và đúng ở cả loạt gốc lẫn bản chạy lại. "ILS tốt hơn trên
+  `medium`" chỉ là mệnh đề phụ: hiệu ứng cỡ một độ lệch chuẩn, 10 seed là sát ngưỡng, nên p treo trên hạng của một
+  seed; không thêm seed sau khi đã thấy p, muốn chắc thì làm thực nghiệm mới chốt trước cỡ mẫu. Lai ghép có giúp chút ít trong
+  GA (`large`: 8/10 seed tốt hơn GA không lai ghép), nhưng quần thể 30 tốn ngân sách nhiều hơn phần đó bù lại (GA
+  không lai ghép thua ILS 9/10 và 8/10 seed ở `medium`, `large`; GA mất 5–13 s chỉ để khởi tạo quần thể). Chất lượng
+  của GA memetic đến từ tìm kiếm cục bộ và điểm xuất phát DSatur: bỏ tìm kiếm cục bộ thì phạt tăng 17% (`medium`)
+  và 16% (`large`); khởi động lại từ lịch ngẫu nhiên kém xa đi tiếp từ lời giải hiện tại (ILS thắng 30/30).
+- Ablation (5 seed): `walk_prob` = 0 chậm hơn (ít thế hệ hơn 30–40%) và tệ hơn trên `large`; bỏ DSatur thì xuất phát tệ
+  hơn nhiều nhưng cuối cùng `medium` ngang, `large` tệ hơn ~1,5%.
+- Không đổi mặc định của solver/worker vì kết quả này: GA vẫn là thuật toán của hệ thống. Thay bằng ILS hay không là
+  việc của chủ repo, không làm trong M6.
 
 ## 7. Dữ liệu
 

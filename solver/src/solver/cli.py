@@ -4,6 +4,7 @@
     solver evaluate SNAPSHOT [--seed N]        chấm điểm một lời giải ngẫu nhiên (kiểm tra evaluator)
     solver dsatur SNAPSHOT [--seeds N]         baseline tham lam DSatur
     solver ga SNAPSHOT [--generations N ...]   giải thuật di truyền (memetic) + trải ra lịch thật
+    solver ils SNAPSHOT --time-limit S         tìm kiếm cục bộ lặp (baseline M6), cùng định dạng --out với ga
     solver calendar SNAPSHOT --schedule F      trải một lịch tuần mẫu đã lưu ra lịch thật (thử ngày lễ)
     solver enqueue SNAPSHOT [--params JSON]    tạo run PENDING trong DB (thay cho web Go khi chạy thử)
     solver worker [--once]                     lấy job từ DB, chạy GA, ghi kết quả
@@ -27,6 +28,8 @@ from .calendar import CalendarResult, calendar_violations, expand_calendar, sess
 from .dsatur import dsatur
 from .evaluate import HARD_CODES, SOFT_CODES, Evaluation, Weights, evaluate, violations
 from .ga import GAParams, run_ga
+from .ils import MODES, ILSParams, run_ils
+from .localsearch import WALK_PROB
 from .problem import SnapshotError, load_snapshot
 from .schedule import Schedule, domain_errors, random_schedule
 
@@ -81,9 +84,10 @@ def cmd_ga(args) -> int:
     w = Weights()
     params = GAParams(pop_size=args.pop, generations=args.generations, seed=args.seed,
                       local_search=not args.no_local_search, ls_steps=args.ls_steps,
-                      seed_dsatur=args.seed_dsatur, stagnation=args.stagnation, time_limit=args.time_limit)
+                      seed_dsatur=args.seed_dsatur, stagnation=args.stagnation, time_limit=args.time_limit,
+                      crossover_rate=args.crossover_rate)
     print(p.summary())
-    print(f"tham số: {params.to_dict()}")
+    print(f"tham số: {params.to_dict()}, walk_prob={args.walk_prob}")
 
     def progress(row: dict) -> None:
         if row["generation"] % args.log_every == 0:
@@ -91,25 +95,61 @@ def cmd_ga(args) -> int:
                   f"trung bình {row['avg_fitness']:>10,.1f}  cứng {row['hard_violations']:>3}  "
                   f"{row['elapsed_ms'] / 1000:>6.1f}s", flush=True)
 
-    res = run_ga(p, params, w, on_progress=progress)
-    best = res.best
+    res = run_ga(p, params, w, on_progress=progress, walk_prob=args.walk_prob)
+    print(f"Dừng sau {res.generations} thế hệ, {res.elapsed:.1f}s ({res.stop_reason}); "
+          f"{res.evals:,} lần chấm, {res.moves:,} lần dời thử")
+    report_best(p, res.best, w, args.out, {
+        "algorithm": "ga", "params": params.to_dict(), "walk_prob": args.walk_prob,
+        "generations": res.generations, "elapsed_s": res.elapsed, "stop_reason": res.stop_reason,
+        "evals": res.evals, "moves": res.moves, "dsatur_calls": res.dsatur_calls, "dsatur_s": res.dsatur_s,
+        "history": res.history})
+    return 0
+
+
+def report_best(p, best, w: Weights, out_path: str | None, meta: dict) -> None:
+    """In lịch tốt nhất + lịch thật; nếu có out_path thì ghi meta + lịch + vi phạm ra JSON (chung cho ga và ils)."""
     assert not domain_errors(p, best.schedule)
-    print(f"Dừng sau {res.generations} thế hệ, {res.elapsed:.1f}s ({res.stop_reason})")
     print()
     print_evaluation("Lịch tốt nhất", best.evaluation, w)
     cal = expand_calendar(p, best.schedule, best.evaluation.room)
     print()
     print_calendar_summary(p, cal)
-    if args.out:
-        out = {"params": params.to_dict(), "weights": w.to_dict(), "generations": res.generations,
-               "elapsed_s": res.elapsed, "stop_reason": res.stop_reason,
+    if out_path:
+        out = {**meta, "weights": w.to_dict(),
                "fitness": best.fitness, "hard": best.evaluation.hard, "soft": best.evaluation.soft,
-               "history": res.history,
                "schedule": {"lecturer": best.schedule.lecturer.tolist(), "start": best.schedule.start.tolist()},
                "violations": violations(p, best.schedule, best.evaluation) + calendar_violations(p, cal),
                "calendar_sessions": sessions_as_rows(p, cal)}
-        Path(args.out).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-        print(f"Đã ghi {args.out}")
+        Path(out_path).write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+        print(f"Đã ghi {out_path}")
+
+
+def cmd_ils(args) -> int:
+    p = load_snapshot(args.snapshot)
+    w = Weights()
+    try:
+        params = ILSParams(mode=args.mode, max_iters=args.max_iters, time_limit=args.time_limit, seed=args.seed,
+                           ls_steps=args.ls_steps)
+    except ValueError as e:
+        print(e, file=sys.stderr)
+        return 2
+    print(p.summary())
+    print(f"tham số: {params.to_dict()}, walk_prob={args.walk_prob}")
+
+    def progress(row: dict) -> None:
+        if row["iteration"] % args.log_every == 0:
+            print(f"vòng {row['iteration']:>5}  tốt nhất {row['best_fitness']:>10,.1f}  "
+                  f"hiện tại {row['current_fitness']:>10,.1f}  cứng {row['hard_violations']:>3}  "
+                  f"{row['elapsed_ms'] / 1000:>6.1f}s", flush=True)
+
+    res = run_ils(p, params, w, on_progress=progress, walk_prob=args.walk_prob)
+    print(f"Dừng sau {res.iterations} vòng, {res.elapsed:.1f}s ({res.stop_reason}); {res.accepted} lần nhận; "
+          f"{res.evals:,} lần chấm, {res.moves:,} lần dời thử")
+    report_best(p, res.best, w, args.out, {
+        "algorithm": "ils", "params": params.to_dict(), "walk_prob": args.walk_prob,
+        "iterations": res.iterations, "accepted": res.accepted, "elapsed_s": res.elapsed,
+        "stop_reason": res.stop_reason, "evals": res.evals, "moves": res.moves, "dsatur_calls": res.dsatur_calls,
+        "dsatur_s": res.dsatur_s, "history": res.history})
     return 0
 
 
@@ -237,7 +277,16 @@ def cmd_worker(args) -> int:
     return 0
 
 
+def use_utf8_output() -> None:
+    """Windows: khi stdout/stderr không phải console (pipe, ghi file), Python dùng mã trang ANSI (cp1252) và chết
+    với UnicodeEncodeError ở chữ tiếng Việt đầu tiên. Đổi hẳn sang UTF-8; logging tạo handler sau lời gọi này."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and (stream.encoding or "").lower().replace("-", "") != "utf8":
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(prog="solver", description="GA timetabling solver")
     sub = parser.add_subparsers(dest="command", required=True)
 
@@ -269,14 +318,32 @@ def main(argv: list[str] | None = None) -> int:
     p_ga.add_argument("--no-local-search", action="store_true", help="GA thuần, không tìm kiếm cục bộ")
     p_ga.add_argument("--seed-dsatur", type=int, default=d.seed_dsatur, help="số cá thể ban đầu từ DSatur")
     p_ga.add_argument("--stagnation", type=int, default=d.stagnation)
+    p_ga.add_argument("--crossover-rate", type=float, default=d.crossover_rate, help="xác suất lai ghép (0: bỏ lai ghép)")
+    p_ga.add_argument("--walk-prob", type=float, default=WALK_PROB,
+                      help="xác suất bước đi ngẫu nhiên trong min-conflicts (0: tắt)")
     p_ga.add_argument("--time-limit", type=float, default=None, help="giây")
     p_ga.add_argument("--log-every", type=int, default=10)
     p_ga.add_argument("--out", help="ghi kết quả (lịch, lịch sử hội tụ) ra file JSON")
     p_ga.set_defaults(func=cmd_ga)
 
+    di = ILSParams(time_limit=1)
+    p_ils = sub.add_parser("ils", help="tìm kiếm cục bộ lặp (baseline M6)")
+    p_ils.add_argument("snapshot")
+    p_ils.add_argument("--mode", choices=MODES, default=di.mode,
+                       help="perturb: đột biến lời giải hiện tại; restart: sinh lại từ lịch ngẫu nhiên")
+    p_ils.add_argument("--time-limit", type=float, default=None, help="giây")
+    p_ils.add_argument("--max-iters", type=int, default=None, help="số vòng tối đa")
+    p_ils.add_argument("--seed", type=int, default=di.seed)
+    p_ils.add_argument("--ls-steps", type=int, default=di.ls_steps, help="số bước cải thiện mềm mỗi vòng (perturb)")
+    p_ils.add_argument("--walk-prob", type=float, default=WALK_PROB,
+                       help="xác suất bước đi ngẫu nhiên trong min-conflicts (0: tắt)")
+    p_ils.add_argument("--log-every", type=int, default=100)
+    p_ils.add_argument("--out", help="ghi kết quả (lịch, lịch sử hội tụ) ra file JSON")
+    p_ils.set_defaults(func=cmd_ils)
+
     p_cal = sub.add_parser("calendar", help="trải lịch tuần mẫu đã lưu ra lịch thật")
     p_cal.add_argument("snapshot")
-    p_cal.add_argument("--schedule", required=True, help="file JSON do 'solver ga --out' ghi ra")
+    p_cal.add_argument("--schedule", required=True, help="file JSON do 'solver ga --out' hoặc 'solver ils --out' ghi ra")
     p_cal.add_argument("--holiday", action="append", default=[], help="thêm ngày lễ YYYY-MM-DD (lặp lại được)")
     p_cal.add_argument("--show-class", help="in thời khoá biểu của lớp (mã lớp)")
     p_cal.add_argument("--week", type=int, default=1)
