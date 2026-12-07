@@ -275,7 +275,16 @@ def cmd_worker(args) -> int:
     return 0
 
 
+def use_utf8_output() -> None:
+    """Windows: khi stdout/stderr không phải console (pipe, ghi file), Python dùng mã trang ANSI (cp1252) và chết
+    với UnicodeEncodeError ở chữ tiếng Việt đầu tiên. Đổi hẳn sang UTF-8; logging tạo handler sau lời gọi này."""
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure") and (stream.encoding or "").lower().replace("-", "") != "utf8":
+            stream.reconfigure(encoding="utf-8")
+
+
 def main(argv: list[str] | None = None) -> int:
+    use_utf8_output()
     parser = argparse.ArgumentParser(prog="solver", description="GA timetabling solver")
     sub = parser.add_subparsers(dest="command", required=True)
 
