@@ -130,6 +130,17 @@ def run_one(problem, dataset: str, cfg: Config, seed: int, budget: float) -> dic
     }
 
 
+def keep_awake() -> bool:
+    """Windows: xin hệ điều hành không cho máy ngủ khi tiến trình này còn chạy (chạy qua đêm, không ai dùng máy).
+    Máy ngủ giữa một lần chạy thì thời gian đo của lần đó sai. Hết tác dụng khi tiến trình kết thúc, không đổi
+    cài đặt nguồn của máy. Không tắt được màn hình khoá hay khởi động lại do Windows Update."""
+    if sys.platform != "win32":
+        return False
+    import ctypes
+    ES_CONTINUOUS, ES_SYSTEM_REQUIRED = 0x80000000, 0x00000001
+    return bool(ctypes.windll.kernel32.SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED))
+
+
 def plan(exp: Experiment, only: set[str] | None):
     """Cấu hình luân phiên ở từng lần chạy, không chạy theo khối: tải nền của máy (antivirus, máy nóng dần) thay đổi
     theo thời gian, chạy theo khối thì trôi dạt đó dồn hết vào một cấu hình. Thứ tự cấu hình còn được xoay theo seed
@@ -172,6 +183,7 @@ def main() -> int:
               "(hoặc --allow-dirty).", file=sys.stderr)
         return 1
     env = {"git": git, "machine": machine()}
+    print(f"giữ máy thức: {'có' if keep_awake() else 'không'}", flush=True)
 
     problems = {}
     t0 = time.perf_counter()
