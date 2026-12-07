@@ -54,12 +54,13 @@ type WeekOption struct {
 
 // View is everything the timetable page shows.
 type View struct {
-	RunID    int64
-	Semester string
-	Status   string
-	Query    Query
-	Weeks    []WeekOption
-	Options  []Option // entries of the picker for Query.Kind; empty for students
+	RunID     int64
+	Semester  string
+	Status    string
+	Published bool
+	Query     Query
+	Weeks     []WeekOption
+	Options   []Option // entries of the picker for Query.Kind; empty for students
 	// Classmates fills the datalist of the student code box with the current student's class.
 	Classmates []store.ListClassmatesRow
 	Subject    string // what the grid shows, e.g. "Lớp SE-K2-01"
@@ -91,7 +92,7 @@ func (s *Service) Timetable(ctx context.Context, runID int64, q Query) (View, er
 	if err != nil {
 		return View{}, err
 	}
-	v := View{RunID: rw.run.ID, Semester: rw.run.SemesterName, Status: rw.run.Status, Query: q, Weeks: rw.weeks}
+	v := View{RunID: rw.run.ID, Semester: rw.run.SemesterName, Status: rw.run.Status, Published: rw.run.Published, Query: q, Weeks: rw.weeks}
 
 	filter, err := s.resolve(ctx, rw.run, &v)
 	if err != nil || v.Missing != "" {

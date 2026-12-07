@@ -229,8 +229,20 @@ func TestRunPagesRenderHTML(t *testing.T) {
 	}
 	w := httptest.NewRecorder()
 	mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, runPath, nil))
-	if body := w.Body.String(); strings.Contains(body, "Huỷ lần chạy") {
-		t.Error("DONE run still shows the cancel button")
+	if body := w.Body.String(); strings.Contains(body, "Huỷ lần chạy") || !strings.Contains(body, runPath+"/publish") {
+		t.Error("DONE run: cancel button shown or publish link missing")
+	}
+
+	// Once published, the run says so on both pages and offers to unpublish instead.
+	if _, err := pool.Exec(ctx, "UPDATE semesters SET published_run_id = $1 WHERE id = $2", id, semesterID(t, pool)); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ path, want string }{{runPath, runPath + "/unpublish"}, {"/runs", "Đang công bố"}} {
+		w = httptest.NewRecorder()
+		mux.ServeHTTP(w, httptest.NewRequest(http.MethodGet, c.path, nil))
+		if body := w.Body.String(); !strings.Contains(body, "Đang công bố") || !strings.Contains(body, c.want) {
+			t.Errorf("%s of a published run is missing %q", c.path, c.want)
+		}
 	}
 
 	w = httptest.NewRecorder()

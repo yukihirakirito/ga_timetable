@@ -40,6 +40,11 @@ type Store interface {
 	PickTimetableRun(ctx context.Context) (*int64, error)
 	LastCalendarWeek(ctx context.Context, runID int64) (int32, error)
 	ListClassStudentSections(ctx context.Context, arg store.ListClassStudentSectionsParams) ([]store.ListClassStudentSectionsRow, error)
+
+	GetPublishState(ctx context.Context, id int64) (store.GetPublishStateRow, error)
+	ListUncoveredSections(ctx context.Context, arg store.ListUncoveredSectionsParams) ([]store.ListUncoveredSectionsRow, error)
+	PublishRun(ctx context.Context, arg store.PublishRunParams) (int64, error)
+	UnpublishRun(ctx context.Context, publishedRunID *int64) (int64, error)
 }
 
 type Service struct {
@@ -96,11 +101,12 @@ func (c Check) Hidden() int { return c.Pairs - len(c.Rows) }
 
 // Report is everything the conflict page shows.
 type Report struct {
-	RunID    int64
-	Semester string
-	Status   string
-	Sessions int64 // calendar sessions of the run
-	Checks   []Check
+	RunID     int64
+	Semester  string
+	Status    string
+	Published bool  // the run is the published timetable of its semester
+	Sessions  int64 // calendar sessions of the run
+	Checks    []Check
 	// NoRoom counts sessions the solver could not give a room. They cannot clash over a room,
 	// so the room check leaves them out; the solver reports them as H3.
 	NoRoom   int
@@ -126,7 +132,7 @@ func (s *Service) Conflicts(ctx context.Context, runID int64) (Report, error) {
 	if err != nil {
 		return Report{}, fmt.Errorf("get run %d: %w", runID, err)
 	}
-	rep := Report{RunID: run.ID, Semester: run.SemesterName, Status: run.Status, Sessions: run.CalendarSessions}
+	rep := Report{RunID: run.ID, Semester: run.SemesterName, Status: run.Status, Published: run.Published, Sessions: run.CalendarSessions}
 	sem, err := s.store.GetSemester(ctx, run.SemesterID)
 	if err != nil {
 		return Report{}, fmt.Errorf("get semester %d: %w", run.SemesterID, err)

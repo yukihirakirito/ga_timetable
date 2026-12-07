@@ -94,6 +94,7 @@ type Compare struct {
 	RunID      int64
 	Semester   string
 	Status     string
+	Published  bool
 	Query      CompareQuery
 	Weeks      []WeekOption
 	Days       []Day
@@ -173,7 +174,7 @@ func (s *Service) Compare(ctx context.Context, runID int64, q CompareQuery) (Com
 	}
 	q.Entities = entities
 
-	c := Compare{RunID: rw.run.ID, Semester: rw.run.SemesterName, Status: rw.run.Status, Query: q,
+	c := Compare{RunID: rw.run.ID, Semester: rw.run.SemesterName, Status: rw.run.Status, Published: rw.run.Published, Query: q,
 		Weeks: rw.weeks, Dropped: dropped}
 	if c.Days, err = s.weekDays(ctx, rw); err != nil {
 		return Compare{}, err

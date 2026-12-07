@@ -58,18 +58,19 @@ type OverviewRow struct {
 
 // Overview is everything the overview page shows.
 type Overview struct {
-	RunID    int64
-	Semester string
-	Status   string
-	Query    OverviewQuery
-	Weeks    []WeekOption
-	Classes  []Option // picker of the student overview
-	Days     []Day    // headings
-	Rows     []OverviewRow
-	Total    int // rows before OnlyClash drops the clean ones
-	Clashing int // rows with a red cell
-	Red      int // red periods over all rows
-	Missing  string
+	RunID     int64
+	Semester  string
+	Status    string
+	Published bool
+	Query     OverviewQuery
+	Weeks     []WeekOption
+	Classes   []Option // picker of the student overview
+	Days      []Day    // headings
+	Rows      []OverviewRow
+	Total     int // rows before OnlyClash drops the clean ones
+	Clashing  int // rows with a red cell
+	Red       int // red periods over all rows
+	Missing   string
 }
 
 // HasWeek reports whether the overview shows a real week rather than the template week.
@@ -100,7 +101,7 @@ func (s *Service) Overview(ctx context.Context, runID int64, q OverviewQuery) (O
 	if err != nil {
 		return Overview{}, err
 	}
-	o := Overview{RunID: rw.run.ID, Semester: rw.run.SemesterName, Status: rw.run.Status, Query: q, Weeks: rw.weeks}
+	o := Overview{RunID: rw.run.ID, Semester: rw.run.SemesterName, Status: rw.run.Status, Published: rw.run.Published, Query: q, Weeks: rw.weeks}
 	if o.Days, err = s.weekDays(ctx, rw); err != nil {
 		return Overview{}, err
 	}

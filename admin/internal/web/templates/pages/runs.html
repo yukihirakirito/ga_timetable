@@ -46,6 +46,7 @@
                     <td class="px-4 py-2 text-slate-600">{{ .Semester }}</td>
                     <td class="px-4 py-2">
                         <span class="rounded px-1.5 py-0.5 text-xs font-medium {{ statusclass .Status }}">{{ .Status }}</span>
+                        {{ if .Published }}<span class="ml-1 rounded bg-emerald-100 px-1.5 py-0.5 text-xs font-medium text-emerald-800">Đang công bố</span>{{ end }}
                     </td>
                     <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Fitness }}</td>
                     <td class="px-4 py-2 tabular-nums text-slate-600">{{ .Hard }}</td>

@@ -9,7 +9,8 @@ RETURNING id, created_at;
 
 -- name: ListRuns :many
 SELECT r.id, r.semester_id, s.name AS semester_name, r.status, r.best_fitness, r.hard_violations,
-       r.soft_penalty, r.worker_id, r.created_at, r.started_at, r.finished_at
+       r.soft_penalty, r.worker_id, r.created_at, r.started_at, r.finished_at,
+       (s.published_run_id IS NOT DISTINCT FROM r.id) AS published
 FROM schedule_runs r
   JOIN semesters s ON s.id = r.semester_id
 WHERE sqlc.narg('semester_id')::int IS NULL
@@ -24,7 +25,8 @@ SELECT r.id, r.semester_id, s.name AS semester_name, r.status, r.params, r.worke
        (SELECT count(*) FROM template_sessions t WHERE t.run_id = r.id) AS template_sessions,
        (SELECT count(*) FROM calendar_sessions c WHERE c.run_id = r.id) AS calendar_sessions,
        -- -1 before the first generation; where the progress stream starts
-       coalesce((SELECT max(generation) FROM run_progress p WHERE p.run_id = r.id), -1)::int AS last_generation
+       coalesce((SELECT max(generation) FROM run_progress p WHERE p.run_id = r.id), -1)::int AS last_generation,
+       (s.published_run_id IS NOT DISTINCT FROM r.id) AS published
 FROM schedule_runs r
   JOIN semesters s ON s.id = r.semester_id
 WHERE r.id = $1;

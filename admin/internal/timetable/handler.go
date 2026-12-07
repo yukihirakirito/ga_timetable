@@ -28,6 +28,9 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /runs/{id}/overview", h.overview)
 	mux.HandleFunc("GET /runs/{id}/compare", h.compare)
 	mux.HandleFunc("GET /timetable", h.pickRun)
+	mux.HandleFunc("GET /runs/{id}/publish", h.publishForm)
+	mux.HandleFunc("POST /runs/{id}/publish", h.publish)
+	mux.HandleFunc("POST /runs/{id}/unpublish", h.unpublish)
 }
 
 // pageVM holds what the layout needs on every page.
@@ -54,6 +57,12 @@ type compareVM struct {
 	pageVM
 	Compare Compare
 	Kinds   []KindOption
+}
+
+type publishVM struct {
+	pageVM
+	Publish Publish
+	Message string // why the last attempt did not publish
 }
 
 type conflictsVM struct {
@@ -252,4 +261,106 @@ func (h *Handler) compare(w http.ResponseWriter, r *http.Request) {
 	}
 	vm.Compare = c
 	h.renderer.Render(w, http.StatusOK, "run_compare.html", vm)
+}
+
+func pathRunID(w http.ResponseWriter, r *http.Request) (int64, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return 0, false
+	}
+	return id, true
+}
+
+// renderPublish shows the confirmation page with the state as it is now.
+func (h *Handler) renderPublish(w http.ResponseWriter, r *http.Request, id int64, status int, message string) {
+	vm := publishVM{
+		pageVM:  pageVM{Title: "Công bố lần chạy #" + strconv.FormatInt(id, 10), Nav: "runs", DBOnline: true},
+		Message: message,
+	}
+	p, err := h.service.PublishState(r.Context(), id)
+	if errors.Is(err, ErrNotFound) {
+		http.NotFound(w, r)
+		return
+	}
+	if err != nil {
+		h.log.Error("publish state", "run_id", id, "err", err)
+		vm.DBOnline, vm.Error = false, err.Error()
+		h.renderer.Render(w, http.StatusInternalServerError, "run_publish.html", vm)
+		return
+	}
+	vm.Publish = p
+	h.renderer.Render(w, status, "run_publish.html", vm)
+}
+
+func (h *Handler) publishForm(w http.ResponseWriter, r *http.Request) {
+	if id, ok := pathRunID(w, r); ok {
+		h.renderPublish(w, r, id, http.StatusOK, "")
+	}
+}
+
+func (h *Handler) publish(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathRunID(w, r)
+	if !ok {
+		return
+	}
+	var previous *int64
+	if v := r.PostFormValue("previous"); v != "" {
+		p, err := strconv.ParseInt(v, 10, 64)
+		if err != nil || p <= 0 {
+			http.Error(w, "tham số previous phải là mã lần chạy", http.StatusBadRequest)
+			return
+		}
+		previous = &p
+	}
+
+	var refused *NotPublishable
+	err := h.service.Publish(r.Context(), id, previous)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		http.NotFound(w, r)
+		return
+	case errors.As(err, &refused):
+		h.renderPublish(w, r, id, http.StatusConflict, "Không công bố được lần chạy này.")
+		return
+	case errors.Is(err, ErrPublishChanged):
+		h.renderPublish(w, r, id, http.StatusConflict,
+			"Lịch công bố của học kỳ vừa thay đổi sau khi bạn mở trang này. Xem lại tình trạng mới bên dưới rồi quyết định.")
+		return
+	case err != nil:
+		h.log.Error("publish run", "run_id", id, "err", err)
+		http.Error(w, "không công bố được: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	h.log.Info("run published", "run_id", id, "previous", previous)
+	redirectToRun(w, r, id)
+}
+
+func (h *Handler) unpublish(w http.ResponseWriter, r *http.Request) {
+	id, ok := pathRunID(w, r)
+	if !ok {
+		return
+	}
+	err := h.service.Unpublish(r.Context(), id)
+	switch {
+	case errors.Is(err, ErrNotFound):
+		http.NotFound(w, r)
+		return
+	case err != nil:
+		h.log.Error("unpublish run", "run_id", id, "err", err)
+		http.Error(w, "không bỏ công bố được: "+err.Error(), http.StatusInternalServerError)
+		return
+	}
+	h.log.Info("run unpublished", "run_id", id)
+	redirectToRun(w, r, id)
+}
+
+func redirectToRun(w http.ResponseWriter, r *http.Request, id int64) {
+	target := "/runs/" + strconv.FormatInt(id, 10)
+	if web.IsHTMX(r) {
+		w.Header().Set("HX-Redirect", target)
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	http.Redirect(w, r, target, http.StatusSeeOther)
 }

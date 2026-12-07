@@ -36,7 +36,7 @@
                         <td class="px-4 py-2 tabular-nums text-slate-600">{{ date .EndDate }}</td>
                         <td class="px-4 py-2 tabular-nums text-slate-600">{{ .StudyWeeks }} + {{ .ExamWeeks }} thi</td>
                         <td class="px-4 py-2 text-slate-600">
-                            {{ if .PublishedRunID }}run #{{ .PublishedRunID }}{{ else }}<span class="text-slate-400">chưa công bố</span>{{ end }}
+                            {{ if .PublishedRunID }}<a href="/runs/{{ .PublishedRunID }}" class="underline decoration-slate-300 hover:decoration-slate-900">run #{{ .PublishedRunID }}</a>{{ else }}<span class="text-slate-400">chưa công bố</span>{{ end }}
                         </td>
                     </tr>
                 {{ else }}

@@ -9,6 +9,7 @@
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <span id="run-status" class="rounded px-2 py-1 text-sm font-medium {{ statusclass .Status }}">{{ .Status }}</span>
+                {{ if .Published }}{{ template "timetable-published" true }}{{ end }}
                 <span class="text-sm text-slate-500">
                     {{ .Semester }}
                     {{ if .Worker }}· worker <code class="text-xs">{{ .Worker }}</code>{{ end }}
@@ -20,6 +21,16 @@
                     <a href="/runs/{{ .ID }}/timetable" class="text-sm text-slate-600 underline">Xem lịch</a>
                     <a href="/runs/{{ .ID }}/overview" class="text-sm text-slate-600 underline">Bảng tổng</a>
                     <a href="/runs/{{ .ID }}/conflicts" class="text-sm text-slate-600 underline">Kiểm tra trùng lịch</a>
+                    {{ if .Published }}
+                        <button hx-post="/runs/{{ .ID }}/unpublish"
+                                hx-confirm="Bỏ công bố lần chạy #{{ .ID }}? Học kỳ {{ .Semester }} sẽ không còn lịch công bố: menu Xem lịch mở lần chạy DONE mới nhất thay vào, và học kỳ xoá được."
+                                class="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-700 hover:bg-slate-50">
+                            Bỏ công bố
+                        </button>
+                    {{ else }}
+                        <a href="/runs/{{ .ID }}/publish"
+                           class="rounded-md bg-emerald-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-emerald-700">Công bố…</a>
+                    {{ end }}
                 {{ end }}
                 {{ if .CanCancel }}
                     <button hx-post="/runs/{{ .ID }}/cancel"
