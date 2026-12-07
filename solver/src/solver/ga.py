@@ -112,13 +112,19 @@ class GA:
         self.evals += 1
         return Individual(schedule, evaluate(self.p, schedule, self.w))
 
+    def dsatur_individual(self, i: int = 0) -> Individual:
+        """Cá thể ban đầu thứ i lấy từ DSatur. ILS (ils.py) gọi đúng hàm này nên cùng seed thì xuất phát cùng chỗ."""
+        return self._finish(dsatur(self.p, np.random.default_rng(self.params.seed * 1000 + i)),
+                            self.params.init_ls_steps)
+
+    def random_individual(self) -> Individual:
+        return self._finish(random_schedule(self.p, self.rng), self.params.init_ls_steps)
+
     def initial_population(self) -> list[Individual]:
         prm = self.params
-        pop = []
-        for i in range(min(prm.seed_dsatur, prm.pop_size)):
-            pop.append(self._finish(dsatur(self.p, np.random.default_rng(prm.seed * 1000 + i)), prm.init_ls_steps))
+        pop = [self.dsatur_individual(i) for i in range(min(prm.seed_dsatur, prm.pop_size))]
         while len(pop) < prm.pop_size:
-            pop.append(self._finish(random_schedule(self.p, self.rng), prm.init_ls_steps))
+            pop.append(self.random_individual())
         return pop
 
     # --- toán tử -----------------------------------------------------------------
