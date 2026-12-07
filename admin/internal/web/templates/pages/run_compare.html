@@ -1,0 +1,153 @@
+{{ define "content" }}
+    {{ if .Error }}
+        <div class="mb-6 rounded-lg border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800">
+            <div class="font-medium">Không đọc được dữ liệu</div>
+            <div class="mt-1 text-rose-700">{{ .Error }}</div>
+        </div>
+    {{ else }}
+    {{ $kinds := .Kinds }}
+    {{ with .Compare }}
+        {{ $c := . }}
+        {{ $run := .RunID }}
+        {{ $q := .Query }}
+        <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <span class="rounded px-2 py-1 text-sm font-medium {{ statusclass .Status }}">{{ .Status }}</span>
+                <span class="text-sm text-slate-500">{{ .Semester }}</span>
+            </div>
+            <div class="flex items-center gap-3 text-sm">
+                <a href="/runs/{{ $run }}" class="text-slate-600 underline">Lần chạy #{{ $run }}</a>
+                <a href="/runs/{{ $run }}/timetable?week={{ $q.Week }}" class="text-slate-600 underline">Xem lịch từng đối tượng</a>
+                <a href="/runs/{{ $run }}/overview?week={{ $q.Week }}" class="text-slate-600 underline">Bảng tổng</a>
+            </div>
+        </div>
+
+        <div class="mb-4 space-y-3 rounded-lg border border-slate-200 bg-white p-3 text-sm">
+            <div class="flex flex-wrap items-center gap-2">
+                <span class="text-xs text-slate-500">Đang so sánh:</span>
+                {{ range .Items }}
+                    <span class="inline-flex items-center gap-1 rounded-full border px-2.5 py-1 {{ if .Missing }}border-amber-300 bg-amber-50 text-amber-800{{ else }}border-slate-300 bg-slate-50 text-slate-800{{ end }}">
+                        {{ if .Label }}{{ .Label }}{{ else }}{{ .Token }}{{ end }}
+                        <a href="?{{ range $c.Without .Token }}e={{ . }}&{{ end }}week={{ $q.Week }}&add={{ $q.AddKind }}" class="text-slate-400 hover:text-rose-600" title="Bỏ khỏi so sánh">✕</a>
+                    </span>
+                {{ else }}
+                    <span class="text-slate-500">chưa có đối tượng nào.</span>
+                {{ end }}
+            </div>
+
+            <form method="get" class="flex flex-wrap items-end gap-3">
+                {{ range .Tokens }}<input type="hidden" name="e" value="{{ . }}">{{ end }}
+                <label class="flex flex-col gap-1">
+                    <span class="text-xs text-slate-500">Tuần</span>
+                    <select name="week" onchange="this.form.submit()" class="rounded-md border border-slate-300 px-2 py-1.5">
+                        {{ range .Weeks }}
+                            <option value="{{ .Week }}" {{ if eq .Week $q.Week }}selected{{ end }}>{{ .Label }}</option>
+                        {{ end }}
+                    </select>
+                </label>
+                {{ if not .Full }}
+                    <label class="flex flex-col gap-1">
+                        <span class="text-xs text-slate-500">Thêm loại</span>
+                        <select name="add" onchange="this.form.submit()" class="rounded-md border border-slate-300 px-2 py-1.5">
+                            {{ range $kinds }}
+                                <option value="{{ .Key }}" {{ if eq .Key $q.AddKind }}selected{{ end }}>{{ .Title }}</option>
+                            {{ end }}
+                        </select>
+                    </label>
+                    {{ if eq $q.AddKind "student" }}
+                        <label class="flex flex-col gap-1">
+                            <span class="text-xs text-slate-500">Mã sinh viên</span>
+                            <input name="student" autocomplete="off" class="w-36 rounded-md border border-slate-300 px-2 py-1.5">
+                        </label>
+                    {{ else }}
+                        <label class="flex flex-col gap-1">
+                            <span class="text-xs text-slate-500">Đối tượng</span>
+                            <select name="e" class="max-w-xs rounded-md border border-slate-300 px-2 py-1.5">
+                                <option value="">— chọn —</option>
+                                {{ range .AddOptions }}
+                                    <option value="{{ $q.AddKind }}:{{ .ID }}">{{ .Label }}</option>
+                                {{ end }}
+                            </select>
+                        </label>
+                    {{ end }}
+                    <button class="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white">Thêm</button>
+                {{ else }}
+                    <span class="py-1.5 text-xs text-slate-500">Đã đủ {{ len .Items }} đối tượng; bỏ bớt một để thêm.</span>
+                {{ end }}
+            </form>
+        </div>
+
+        {{ if .Dropped }}
+            <div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                Chỉ so sánh được tối đa 4 đối tượng; đã bỏ {{ .Dropped }} đối tượng chọn sau.
+            </div>
+        {{ end }}
+        {{ range .Items }}{{ if .Missing }}
+            <div class="mb-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">{{ .Missing }}</div>
+        {{ end }}{{ end }}
+
+        {{ if .Common }}
+            <section class="mb-4 rounded-lg border border-slate-200 bg-white p-4">
+                <h2 class="mb-2 text-sm font-semibold text-slate-900">
+                    Giờ cùng rảnh · {{ .WeekLabel }}
+                </h2>
+                {{ if .Free }}
+                    <ul class="flex flex-wrap gap-2 text-sm">
+                        {{ range .Free }}
+                            <li class="rounded-md bg-emerald-50 px-2 py-1 text-emerald-800">
+                                <span class="font-medium">{{ .Day.Label }}{{ if not .Day.Date.IsZero }} {{ .Day.Date.Format "02/01" }}{{ end }}</span>
+                                tiết {{ .From }}–{{ .To }} <span class="text-emerald-600">({{ .Periods }} tiết)</span>
+                            </li>
+                        {{ end }}
+                    </ul>
+                {{ else }}
+                    <p class="text-sm text-slate-500">Không có tiết nào mà mọi đối tượng cùng rảnh.</p>
+                {{ end }}
+                <p class="mt-2 text-xs text-slate-500">
+                    Một tiết là cùng rảnh khi không đối tượng nào có buổi học và ngày đó không phải ngày lễ. Khoảng rảnh
+                    đã gộp các tiết liền nhau và tách ở giờ nghỉ trưa, vì một buổi không vắt qua trưa.
+                </p>
+            </section>
+
+            <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+                <table class="table-fixed border-collapse text-[10px] leading-tight [&_td]:h-6 [&_td]:overflow-hidden [&_td]:whitespace-nowrap [&_td]:px-0.5">
+                    <colgroup>
+                        <col class="w-56">
+                        {{ range .Days }}{{ range .Periods }}<col class="w-5">{{ end }}{{ end }}
+                    </colgroup>
+                    {{ template "timetable-head" .Days }}
+                    <tbody>
+                    {{- range .Items }}{{ if not .Missing }}
+                        <tr class="border-b border-slate-100">
+                            <th class="sticky left-0 z-10 truncate bg-white px-2 py-1 text-left text-xs font-medium text-slate-800">
+                                <a href="/runs/{{ $run }}/timetable?kind={{ .Kind }}{{ if eq .Kind "student" }}&code={{ .Code }}{{ else }}&id={{ .ID }}{{ end }}&week={{ $q.Week }}" class="hover:underline">{{ .Label }}</a>
+                                {{- if .Row.Red }} <span class="ml-1 rounded bg-rose-100 px-1 text-rose-700">{{ .Row.Red }}</span>{{ end -}}
+                            </th>
+                            {{- template "timetable-cells" .Row.Days }}
+                        </tr>
+                    {{- end }}{{ end }}
+                        <tr class="border-t-2 border-slate-300">
+                            <th class="sticky left-0 z-10 bg-white px-2 py-1 text-left text-xs font-semibold text-emerald-800">Cùng rảnh</th>
+                            {{- range .Common }}{{ range . -}}
+<td colspan="{{ .Span }}" class="{{ if eq .From 1 }}border-l-2 border-slate-400 {{ else if eq .From 7 }}border-l border-slate-300 {{ end }}{{ if .Free }}bg-emerald-200 text-emerald-900{{ else if .Holiday }}bg-slate-200 text-slate-500{{ else if eq .Busy .Total }}bg-slate-300 text-slate-700{{ else }}bg-slate-100 text-slate-600{{ end }}" title="{{ if .Free }}Cùng rảnh{{ else if .Holiday }}Ngày lễ{{ else }}{{ .Busy }}/{{ .Total }} bận{{ end }} · tiết {{ .From }}–{{ .To }}">
+{{- if .Free }}{{ if ge .Span 2 }}rảnh{{ end }}{{ else if .Holiday }}{{ if ge .Span 2 }}lễ{{ end }}{{ else }}{{ .Busy }}/{{ .Total }}{{ end -}}
+</td>
+                            {{- end }}{{ end }}
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+            <p class="mt-2 text-xs text-slate-500">
+                Mỗi hàng là lịch một đối tượng, cùng màu và cùng nghĩa ô đỏ như bảng tổng: ô đỏ là tiết mà chính đối tượng
+                đó có hai buổi trở lên. Hai đối tượng khác nhau cùng có tiết thì không phải trùng lịch, chỉ là cùng bận
+                (hàng cuối ghi số đối tượng bận trên tổng số).
+            </p>
+        {{ else if not .Items }}
+            <div class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">
+                Thêm 2–4 lớp, sinh viên, giảng viên hoặc phòng để xem lịch cạnh nhau và tìm giờ cùng rảnh, ví dụ để xếp
+                một buổi học bù cho một lớp, giảng viên của lớp và một phòng.
+            </div>
+        {{ end }}
+    {{ end }}
+    {{ end }}
+{{ end }}

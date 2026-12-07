@@ -319,6 +319,14 @@ Cài đặt ở `solver/src/solver/calendar.py`, mất vài ms cho bộ `large`.
     hàng, gồm hàng "Chưa có phòng" (không bao giờ đỏ: các buổi đó không dùng chung phòng nào). Nghiệm thu: run 34 và
     36, mọi kiểu xem, tuần mẫu và tuần 1–15, sinh viên của từng lớp: 0 ô đỏ; dời một buổi lên buổi khác (test) thì
     đỏ đúng các tiết chồng và khớp trang kiểm tra trùng lịch (G6, 2026-12-05).
+  - **So sánh** (`/runs/{id}/compare?e=class:12&e=lecturer:5&e=student:SV00086&week=…`): 1–4 đối tượng **khác loại**
+    được (lớp, sinh viên, giảng viên, phòng), vì câu hỏi thật là "lớp này, giảng viên này, phòng này cùng rảnh lúc
+    nào" để xếp buổi học bù hay dời buổi. Mỗi đối tượng một hàng như bảng tổng; **ô đỏ giữ đúng một nghĩa** trên cả
+    bốn màn hình: một đối tượng tự có hai buổi cùng tiết. Hai đối tượng khác nhau cùng có tiết chỉ là cùng bận, không
+    tô đỏ. Hàng "Cùng rảnh" đếm **số đối tượng bận** ở từng tiết (một đối tượng tính một lần dù có mấy buổi; lớp và
+    giảng viên của nó ở cùng một buổi là 2 bận); một tiết cùng rảnh khi không ai bận và ngày đó không phải ngày lễ.
+    Danh sách khoảng cùng rảnh gộp tiết liền nhau và tách ở giờ trưa. `e` sai dạng thì 400; quá 4 (đánh dấu thừa ở
+    bảng tổng) thì bỏ phần thừa kèm thông báo; 0 đối tượng thì hiện trang trống để thêm (G6, 2026-12-05).
   - **Test:** database riêng `timetable_gotest_<package>` (Python dùng `timetable_test`). Mỗi package test
     có database riêng vì `go test ./...` chạy các package song song; dùng chung một database thì package này
     xoá database khi package kia đang dùng dở. Cùng lý do đó giữa các git worktree: mỗi worktree đặt

@@ -26,6 +26,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /runs/{id}/conflicts", h.conflicts)
 	mux.HandleFunc("GET /runs/{id}/timetable", h.timetable)
 	mux.HandleFunc("GET /runs/{id}/overview", h.overview)
+	mux.HandleFunc("GET /runs/{id}/compare", h.compare)
 	mux.HandleFunc("GET /timetable", h.pickRun)
 }
 
@@ -47,6 +48,12 @@ type overviewVM struct {
 	pageVM
 	Overview Overview
 	Kinds    []KindOption
+}
+
+type compareVM struct {
+	pageVM
+	Compare Compare
+	Kinds   []KindOption
 }
 
 type conflictsVM struct {
@@ -189,4 +196,60 @@ func (h *Handler) overview(w http.ResponseWriter, r *http.Request) {
 	}
 	vm.Overview = o
 	h.renderer.Render(w, http.StatusOK, "run_overview.html", vm)
+}
+
+// compare reads the entities from repeated e parameters ("kind:id", "student:code"). The add
+// form sends its pick as one more e, or a student code as student; an empty pick is ignored,
+// so pressing a button with nothing chosen just shows the page again.
+func (h *Handler) compare(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil || id <= 0 {
+		http.NotFound(w, r)
+		return
+	}
+	form := r.URL.Query()
+	q := CompareQuery{AddKind: form.Get("add")}
+	tokens := form["e"]
+	if code := strings.TrimSpace(form.Get("student")); code != "" {
+		tokens = append(tokens, "student:"+code)
+	}
+	for _, t := range tokens {
+		if t = strings.TrimSpace(t); t == "" {
+			continue
+		}
+		e, err := ParseEntity(t)
+		if err != nil {
+			http.Error(w, "yêu cầu không hợp lệ: "+err.(*BadQuery).Reason, http.StatusBadRequest)
+			return
+		}
+		q.Entities = append(q.Entities, e)
+	}
+	if v := form.Get("week"); v != "" {
+		if q.Week, err = strconv.Atoi(v); err != nil {
+			http.Error(w, "tham số week phải là số", http.StatusBadRequest)
+			return
+		}
+	}
+
+	vm := compareVM{
+		pageVM: pageVM{Title: "So sánh lịch · lần chạy #" + strconv.FormatInt(id, 10), Nav: "timetable", DBOnline: true},
+		Kinds:  CompareKinds,
+	}
+	c, err := h.service.Compare(r.Context(), id, q)
+	var bad *BadQuery
+	switch {
+	case errors.Is(err, ErrNotFound):
+		http.NotFound(w, r)
+		return
+	case errors.As(err, &bad):
+		http.Error(w, "yêu cầu không hợp lệ: "+bad.Reason, http.StatusBadRequest)
+		return
+	case err != nil:
+		h.log.Error("load compare", "run_id", id, "err", err)
+		vm.DBOnline, vm.Error = false, err.Error()
+		h.renderer.Render(w, http.StatusInternalServerError, "run_compare.html", vm)
+		return
+	}
+	vm.Compare = c
+	h.renderer.Render(w, http.StatusOK, "run_compare.html", vm)
 }

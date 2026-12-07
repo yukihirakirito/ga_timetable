@@ -219,38 +219,8 @@ func (s *Service) resolve(ctx context.Context, run store.GetRunRow, v *View) (fi
 	}
 
 	var err error
-	switch q.Kind {
-	case "class":
-		var rows []store.ListTimetableClassesRow
-		if rows, err = s.store.ListTimetableClasses(ctx, run.SemesterID); err == nil {
-			for _, r := range rows {
-				v.Options = append(v.Options, Option{r.ID, r.Code})
-			}
-		}
-	case "lecturer":
-		var rows []store.ListTimetableLecturersRow
-		if rows, err = s.store.ListTimetableLecturers(ctx, run.ID); err == nil {
-			for _, r := range rows {
-				v.Options = append(v.Options, Option{r.ID, r.Name + " (" + r.Code + ")"})
-			}
-		}
-	case "room":
-		var rows []store.ListTimetableRoomsRow
-		if rows, err = s.store.ListTimetableRooms(ctx, run.ID); err == nil {
-			for _, r := range rows {
-				v.Options = append(v.Options, Option{r.ID, r.Code})
-			}
-		}
-	case "subject":
-		var rows []store.ListTimetableSubjectsRow
-		if rows, err = s.store.ListTimetableSubjects(ctx, run.SemesterID); err == nil {
-			for _, r := range rows {
-				v.Options = append(v.Options, Option{r.ID, r.Code + " · " + r.Name})
-			}
-		}
-	}
-	if err != nil {
-		return filter{}, fmt.Errorf("list %s options: %w", q.Kind, err)
+	if v.Options, err = s.options(ctx, run, q.Kind); err != nil {
+		return filter{}, err
 	}
 
 	title := kindTitle(q.Kind)
@@ -284,6 +254,46 @@ func (s *Service) resolve(ctx context.Context, run store.GetRunRow, v *View) (fi
 	default:
 		return filter{subject: &id}, nil
 	}
+}
+
+// options lists the entities of a kind that a run's timetable can show, for the pickers.
+func (s *Service) options(ctx context.Context, run store.GetRunRow, kind string) ([]Option, error) {
+	var out []Option
+	var err error
+	switch kind {
+	case "class":
+		var rows []store.ListTimetableClassesRow
+		if rows, err = s.store.ListTimetableClasses(ctx, run.SemesterID); err == nil {
+			for _, r := range rows {
+				out = append(out, Option{r.ID, r.Code})
+			}
+		}
+	case "lecturer":
+		var rows []store.ListTimetableLecturersRow
+		if rows, err = s.store.ListTimetableLecturers(ctx, run.ID); err == nil {
+			for _, r := range rows {
+				out = append(out, Option{r.ID, r.Name + " (" + r.Code + ")"})
+			}
+		}
+	case "room":
+		var rows []store.ListTimetableRoomsRow
+		if rows, err = s.store.ListTimetableRooms(ctx, run.ID); err == nil {
+			for _, r := range rows {
+				out = append(out, Option{r.ID, r.Code})
+			}
+		}
+	case "subject":
+		var rows []store.ListTimetableSubjectsRow
+		if rows, err = s.store.ListTimetableSubjects(ctx, run.SemesterID); err == nil {
+			for _, r := range rows {
+				out = append(out, Option{r.ID, r.Code + " · " + r.Name})
+			}
+		}
+	}
+	if err != nil {
+		return nil, fmt.Errorf("list %s options: %w", kind, err)
+	}
+	return out, nil
 }
 
 func (s *Service) templateSessions(ctx context.Context, runID int64, f filter) ([]Session, error) {
