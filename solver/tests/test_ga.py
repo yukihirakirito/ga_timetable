@@ -64,3 +64,40 @@ def test_stops_on_stagnation(small):
                                  seed_dsatur=0, stagnation=3, local_search=False))
     assert res.generations < 500
     assert "không cải thiện" in res.stop_reason
+
+
+def test_counts_evaluations_and_moves(small):
+    prm = GAParams(seed=0, **FAST)
+    res = run_ga(small, prm)
+    # Mỗi cá thể ban đầu và mỗi con (trừ elite giữ nguyên) chấm đúng một lần
+    assert res.evals == prm.pop_size + res.generations * (prm.pop_size - prm.elite)
+    assert res.moves > 0
+    evals = [row["evals"] for row in res.history]
+    moves = [row["moves"] for row in res.history]
+    assert evals[0] == prm.pop_size and evals[-1] == res.evals and moves[-1] == res.moves
+    assert all(a < b for a, b in zip(evals, evals[1:])) and all(a <= b for a, b in zip(moves, moves[1:]))
+
+
+def test_no_local_search_makes_no_moves(small):
+    res = run_ga(small, GAParams(seed=0, local_search=False, pop_size=8, generations=3, seed_dsatur=0))
+    assert res.moves == 0 and res.evals == 8 + 3 * 6
+
+
+def test_crossover_rate_zero_never_crosses(small, monkeypatch):
+    ga = GA(small, GAParams(seed=0, crossover_rate=0.0, **FAST))
+    monkeypatch.setattr(ga, "crossover", lambda a, b: pytest.fail("crossover_rate=0 mà vẫn lai ghép"))
+    assert ga.run().generations == FAST["generations"]
+
+
+def test_walk_prob_reaches_repair(small, monkeypatch):
+    import solver.ga as ga_mod
+    seen = set()
+    real = ga_mod.repair
+
+    def spy(ws, rng, max_steps=200, lecturer_prob=0.3, walk_prob=0.5):
+        seen.add(walk_prob)
+        return real(ws, rng, max_steps=max_steps, lecturer_prob=lecturer_prob, walk_prob=walk_prob)
+
+    monkeypatch.setattr(ga_mod, "repair", spy)
+    run_ga(small, GAParams(seed=0, **FAST), walk_prob=0.0)
+    assert seen == {0.0}

@@ -27,6 +27,7 @@ from .calendar import CalendarResult, calendar_violations, expand_calendar, sess
 from .dsatur import dsatur
 from .evaluate import HARD_CODES, SOFT_CODES, Evaluation, Weights, evaluate, violations
 from .ga import GAParams, run_ga
+from .localsearch import WALK_PROB
 from .problem import SnapshotError, load_snapshot
 from .schedule import Schedule, domain_errors, random_schedule
 
@@ -81,9 +82,10 @@ def cmd_ga(args) -> int:
     w = Weights()
     params = GAParams(pop_size=args.pop, generations=args.generations, seed=args.seed,
                       local_search=not args.no_local_search, ls_steps=args.ls_steps,
-                      seed_dsatur=args.seed_dsatur, stagnation=args.stagnation, time_limit=args.time_limit)
+                      seed_dsatur=args.seed_dsatur, stagnation=args.stagnation, time_limit=args.time_limit,
+                      crossover_rate=args.crossover_rate)
     print(p.summary())
-    print(f"tham số: {params.to_dict()}")
+    print(f"tham số: {params.to_dict()}, walk_prob={args.walk_prob}")
 
     def progress(row: dict) -> None:
         if row["generation"] % args.log_every == 0:
@@ -91,18 +93,20 @@ def cmd_ga(args) -> int:
                   f"trung bình {row['avg_fitness']:>10,.1f}  cứng {row['hard_violations']:>3}  "
                   f"{row['elapsed_ms'] / 1000:>6.1f}s", flush=True)
 
-    res = run_ga(p, params, w, on_progress=progress)
+    res = run_ga(p, params, w, on_progress=progress, walk_prob=args.walk_prob)
     best = res.best
     assert not domain_errors(p, best.schedule)
-    print(f"Dừng sau {res.generations} thế hệ, {res.elapsed:.1f}s ({res.stop_reason})")
+    print(f"Dừng sau {res.generations} thế hệ, {res.elapsed:.1f}s ({res.stop_reason}); "
+          f"{res.evals:,} lần chấm, {res.moves:,} lần dời thử")
     print()
     print_evaluation("Lịch tốt nhất", best.evaluation, w)
     cal = expand_calendar(p, best.schedule, best.evaluation.room)
     print()
     print_calendar_summary(p, cal)
     if args.out:
-        out = {"params": params.to_dict(), "weights": w.to_dict(), "generations": res.generations,
-               "elapsed_s": res.elapsed, "stop_reason": res.stop_reason,
+        out = {"params": params.to_dict(), "walk_prob": args.walk_prob, "weights": w.to_dict(),
+               "generations": res.generations, "elapsed_s": res.elapsed, "stop_reason": res.stop_reason,
+               "evals": res.evals, "moves": res.moves,
                "fitness": best.fitness, "hard": best.evaluation.hard, "soft": best.evaluation.soft,
                "history": res.history,
                "schedule": {"lecturer": best.schedule.lecturer.tolist(), "start": best.schedule.start.tolist()},
@@ -269,6 +273,9 @@ def main(argv: list[str] | None = None) -> int:
     p_ga.add_argument("--no-local-search", action="store_true", help="GA thuần, không tìm kiếm cục bộ")
     p_ga.add_argument("--seed-dsatur", type=int, default=d.seed_dsatur, help="số cá thể ban đầu từ DSatur")
     p_ga.add_argument("--stagnation", type=int, default=d.stagnation)
+    p_ga.add_argument("--crossover-rate", type=float, default=d.crossover_rate, help="xác suất lai ghép (0: bỏ lai ghép)")
+    p_ga.add_argument("--walk-prob", type=float, default=WALK_PROB,
+                      help="xác suất bước đi ngẫu nhiên trong min-conflicts (0: tắt)")
     p_ga.add_argument("--time-limit", type=float, default=None, help="giây")
     p_ga.add_argument("--log-every", type=int, default=10)
     p_ga.add_argument("--out", help="ghi kết quả (lịch, lịch sử hội tụ) ra file JSON")

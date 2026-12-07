@@ -15,6 +15,9 @@ càng nhỏ càng tốt). Vòng lặp mỗi thế hệ:
 
 Dừng khi đủ số thế hệ, hết thời gian, `stagnation` thế hệ liền không cải thiện cá thể tốt nhất,
 hoặc `should_stop()` trả về True (worker: job bị huỷ / worker tắt), kiểm tra sau mỗi thế hệ.
+
+Đếm công sức (M6, không phụ thuộc máy): `evals` = số lần gọi evaluate(), `moves` = số lần thử dời buổi / đổi
+giảng viên trong tìm kiếm cục bộ (Workspace.moves). Phần việc bên trong DSatur không tính.
 """
 
 from __future__ import annotations
@@ -27,7 +30,7 @@ import numpy as np
 
 from .dsatur import dsatur
 from .evaluate import Evaluation, Weights, evaluate
-from .localsearch import Workspace, improve, repair
+from .localsearch import WALK_PROB, Workspace, improve, repair
 from .problem import Problem
 from .schedule import Schedule, random_schedule
 
@@ -66,8 +69,10 @@ class Individual:
 @dataclass
 class GAResult:
     best: Individual
-    history: list[dict] = field(default_factory=list)   # mỗi thế hệ: generation, best, avg, hard, elapsed_ms
+    history: list[dict] = field(default_factory=list)   # mỗi thế hệ: generation, best, avg, hard, elapsed_ms, evals, moves
     generations: int = 0
+    evals: int = 0
+    moves: int = 0
     elapsed: float = 0.0
     stop_reason: str = ""
 
@@ -78,10 +83,16 @@ STOPPED = "bị dừng từ bên ngoài"
 
 
 class GA:
-    def __init__(self, problem: Problem, params: GAParams | None = None, weights: Weights | None = None):
+    def __init__(self, problem: Problem, params: GAParams | None = None, weights: Weights | None = None,
+                 walk_prob: float = WALK_PROB):
+        # walk_prob không nằm trong GAParams: GAParams phải khớp contracts/run_params.schema.json (web quản trị
+        # sinh form từ đó), còn đây chỉ là nút cho thực nghiệm ablation.
         self.p = problem
         self.params = params or GAParams()
         self.w = weights or Weights()
+        self.walk_prob = walk_prob
+        self.evals = 0
+        self.moves = 0
         self.rng = np.random.default_rng(self.params.seed)
         # Buổi theo lớp, dùng cho đột biến đổi chỗ
         self.class_events = [np.flatnonzero(problem.ev_class == c) for c in range(problem.n_classes)]
@@ -92,11 +103,13 @@ class GA:
         """Áp tìm kiếm cục bộ (nếu bật) rồi chấm điểm thật."""
         if self.params.local_search:
             ws = Workspace(self.p, schedule, self.w)
-            repair(ws, self.rng, max_steps=self.params.repair_steps)
+            repair(ws, self.rng, max_steps=self.params.repair_steps, walk_prob=self.walk_prob)
             if ls_steps:
                 improve(ws, self.rng, steps=ls_steps)
-                repair(ws, self.rng, max_steps=self.params.repair_steps)
+                repair(ws, self.rng, max_steps=self.params.repair_steps, walk_prob=self.walk_prob)
             schedule = ws.schedule()
+            self.moves += ws.moves
+        self.evals += 1
         return Individual(schedule, evaluate(self.p, schedule, self.w))
 
     def initial_population(self) -> list[Individual]:
@@ -160,7 +173,8 @@ class GA:
             fits = np.array([ind.fitness for ind in pop])
             row = {"generation": gen, "best_fitness": float(best.fitness), "avg_fitness": float(fits.mean()),
                    "hard_violations": int(best.evaluation.hard_total),
-                   "elapsed_ms": int((time.perf_counter() - t0) * 1000)}
+                   "elapsed_ms": int((time.perf_counter() - t0) * 1000),
+                   "evals": self.evals, "moves": self.moves}
             result.history.append(row)
             if on_progress:
                 on_progress(row)
@@ -197,9 +211,11 @@ class GA:
         result.best = best
         result.generations = gen
         result.elapsed = time.perf_counter() - t0
+        result.evals, result.moves = self.evals, self.moves
         return result
 
 
 def run_ga(problem: Problem, params: GAParams | None = None, weights: Weights | None = None,
-           on_progress: ProgressFn | None = None, should_stop: StopFn | None = None) -> GAResult:
-    return GA(problem, params, weights).run(on_progress, should_stop)
+           on_progress: ProgressFn | None = None, should_stop: StopFn | None = None,
+           walk_prob: float = WALK_PROB) -> GAResult:
+    return GA(problem, params, weights, walk_prob).run(on_progress, should_stop)
