@@ -86,6 +86,15 @@ thay đổi theo thời gian và khi đó sẽ dồn hết vào một cấu hìn
 lần chạy (số lần chấm / trung vị cùng bộ, cùng cấu hình) theo thứ tự chạy; chỉ để phát hiện trôi dạt, không dùng
 để kết luận.
 
+Vì sao luân phiên và bắt cặp đi cùng nhau: trên máy này cùng một lần chạy (ILS seed 0, `small`, 10 s) có lúc được
+478 vòng, có lúc 645 vòng (+35%) tuỳ tải nền. GA seed i và ILS seed i chạy cách nhau vài phút nên gặp gần như cùng
+một cái máy, và hiệu GAᵢ − ILSᵢ khử phần lớn tốc độ máy tại thời điểm đó. Chạy theo khối với hai mẫu độc lập thì
+mức xê dịch này rơi thẳng vào kết luận. Quan sát này **không** đổi phép so sánh chính (thời gian thực, bắt cặp);
+bảng theo số lần chấm vẫn là chứng cứ bổ trợ.
+
+Số đo M6 đứng trong bảng riêng, tự khai điều kiện đo (tuần tự, qua đêm, BLAS 1 luồng, cắm điện, commit cụ thể),
+**không** trộn hay so trực tiếp với các số cũ ở `decisions.md` §6: những số đó đo trong điều kiện tải không ghi lại.
+
 Mọi cấu hình dùng tham số mặc định (`GAParams`, ILS mượn đột biến và `ls_steps` của GA), **không tinh chỉnh bên nào**.
 GA chạy với số thế hệ và `stagnation` = 10⁹ nên luôn dùng hết T; ILS chỉ dừng theo thời gian.
 
