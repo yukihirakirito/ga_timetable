@@ -49,6 +49,7 @@ def test_counts_one_evaluation_per_iteration(small):
     assert res.evals == 1 + 5
     assert [row["evals"] for row in res.history] == list(range(1, 7))
     assert res.moves == res.history[-1]["moves"] > 0
+    assert res.dsatur_calls == 1 and res.dsatur_s > 0
 
 
 def test_starts_from_same_individual_as_ga(small):

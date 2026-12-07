@@ -17,7 +17,9 @@ Dừng khi đủ số thế hệ, hết thời gian, `stagnation` thế hệ li�
 hoặc `should_stop()` trả về True (worker: job bị huỷ / worker tắt), kiểm tra sau mỗi thế hệ.
 
 Đếm công sức (M6, không phụ thuộc máy): `evals` = số lần gọi evaluate(), `moves` = số lần thử dời buổi / đổi
-giảng viên trong tìm kiếm cục bộ (Workspace.moves). Phần việc bên trong DSatur không tính.
+giảng viên trong tìm kiếm cục bộ (Workspace.moves). Phần việc bên trong DSatur không tính vào hai số đó mà ghi
+riêng: `dsatur_calls` và `dsatur_s` (giây). Trên `large` một lần DSatur ~7 s, nên biến thể không dùng DSatur
+có thêm chừng ấy thời gian tìm kiếm trong cùng ngân sách.
 """
 
 from __future__ import annotations
@@ -73,6 +75,8 @@ class GAResult:
     generations: int = 0
     evals: int = 0
     moves: int = 0
+    dsatur_calls: int = 0
+    dsatur_s: float = 0.0
     elapsed: float = 0.0
     stop_reason: str = ""
 
@@ -93,6 +97,8 @@ class GA:
         self.walk_prob = walk_prob
         self.evals = 0
         self.moves = 0
+        self.dsatur_calls = 0
+        self.dsatur_s = 0.0
         self.rng = np.random.default_rng(self.params.seed)
         # Buổi theo lớp, dùng cho đột biến đổi chỗ
         self.class_events = [np.flatnonzero(problem.ev_class == c) for c in range(problem.n_classes)]
@@ -114,8 +120,11 @@ class GA:
 
     def dsatur_individual(self, i: int = 0) -> Individual:
         """Cá thể ban đầu thứ i lấy từ DSatur. ILS (ils.py) gọi đúng hàm này nên cùng seed thì xuất phát cùng chỗ."""
-        return self._finish(dsatur(self.p, np.random.default_rng(self.params.seed * 1000 + i)),
-                            self.params.init_ls_steps)
+        t0 = time.perf_counter()
+        schedule = dsatur(self.p, np.random.default_rng(self.params.seed * 1000 + i))
+        self.dsatur_s += time.perf_counter() - t0
+        self.dsatur_calls += 1
+        return self._finish(schedule, self.params.init_ls_steps)
 
     def random_individual(self) -> Individual:
         return self._finish(random_schedule(self.p, self.rng), self.params.init_ls_steps)
@@ -218,6 +227,7 @@ class GA:
         result.generations = gen
         result.elapsed = time.perf_counter() - t0
         result.evals, result.moves = self.evals, self.moves
+        result.dsatur_calls, result.dsatur_s = self.dsatur_calls, self.dsatur_s
         return result
 
 

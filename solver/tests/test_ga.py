@@ -101,3 +101,10 @@ def test_walk_prob_reaches_repair(small, monkeypatch):
     monkeypatch.setattr(ga_mod, "repair", spy)
     run_ga(small, GAParams(seed=0, **FAST), walk_prob=0.0)
     assert seen == {0.0}
+
+
+def test_records_dsatur_separately(small):
+    res = run_ga(small, GAParams(seed=0, **FAST))
+    assert res.dsatur_calls == 1 and res.dsatur_s > 0
+    res = run_ga(small, GAParams(seed=0, **{**FAST, "seed_dsatur": 0}))
+    assert res.dsatur_calls == 0 and res.dsatur_s == 0

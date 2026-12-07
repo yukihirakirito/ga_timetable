@@ -63,6 +63,8 @@ class ILSResult:
     stop_reason: str = ""
     evals: int = 0
     moves: int = 0
+    dsatur_calls: int = 0
+    dsatur_s: float = 0.0
 
 
 def run_ils(problem: Problem, params: ILSParams, weights: Weights | None = None,
@@ -111,4 +113,5 @@ def run_ils(problem: Problem, params: ILSParams, weights: Weights | None = None,
     result.iterations = it
     result.elapsed = time.perf_counter() - t0
     result.evals, result.moves = ga.evals, ga.moves
+    result.dsatur_calls, result.dsatur_s = ga.dsatur_calls, ga.dsatur_s
     return result

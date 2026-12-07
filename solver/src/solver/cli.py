@@ -101,7 +101,8 @@ def cmd_ga(args) -> int:
     report_best(p, res.best, w, args.out, {
         "algorithm": "ga", "params": params.to_dict(), "walk_prob": args.walk_prob,
         "generations": res.generations, "elapsed_s": res.elapsed, "stop_reason": res.stop_reason,
-        "evals": res.evals, "moves": res.moves, "history": res.history})
+        "evals": res.evals, "moves": res.moves, "dsatur_calls": res.dsatur_calls, "dsatur_s": res.dsatur_s,
+        "history": res.history})
     return 0
 
 
@@ -147,7 +148,8 @@ def cmd_ils(args) -> int:
     report_best(p, res.best, w, args.out, {
         "algorithm": "ils", "params": params.to_dict(), "walk_prob": args.walk_prob,
         "iterations": res.iterations, "accepted": res.accepted, "elapsed_s": res.elapsed,
-        "stop_reason": res.stop_reason, "evals": res.evals, "moves": res.moves, "history": res.history})
+        "stop_reason": res.stop_reason, "evals": res.evals, "moves": res.moves, "dsatur_calls": res.dsatur_calls,
+        "dsatur_s": res.dsatur_s, "history": res.history})
     return 0
 
 
