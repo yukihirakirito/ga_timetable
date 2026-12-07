@@ -1,0 +1,392 @@
+{
+ "dataset": "medium",
+ "config": "ga",
+ "algorithm": "ga",
+ "note": "GA memetic đầy đủ: quần thể 30, lai ghép 0,8",
+ "seed": 3,
+ "budget_s": 90.0,
+ "params": {
+  "pop_size": 30,
+  "generations": 1000000000,
+  "elite": 2,
+  "tournament_k": 3,
+  "crossover_rate": 0.8,
+  "mutation_max": 3,
+  "local_search": true,
+  "ls_steps": 150,
+  "repair_steps": 300,
+  "init_ls_steps": 500,
+  "seed_dsatur": 1,
+  "stagnation": 1000000000,
+  "time_limit": 90.0,
+  "seed": 3
+ },
+ "walk_prob": 0.5,
+ "weights": {
+  "hard": 10000.0,
+  "S1": 1.0,
+  "S2": 5.0,
+  "S4": 1.0,
+  "S5": 1.0,
+  "S6": 0.5,
+  "S7": 1.0,
+  "S8": 5.0
+ },
+ "fitness": 561.8034398034398,
+ "hard_total": 0,
+ "soft_penalty": 561.8034398034398,
+ "hard": {
+  "H1": 0,
+  "H2": 0,
+  "H3": 0,
+  "H4": 0,
+  "H5": 0,
+  "H6": 0,
+  "H10": 0
+ },
+ "soft": {
+  "S1": 166.0,
+  "S2": 1.0,
+  "S4": 221.0,
+  "S5": 30.0,
+  "S6": 167.6068796068796,
+  "S7": 46.0,
+  "S8": 2.0
+ },
+ "elapsed_s": 91.51769940000668,
+ "stop_reason": "hết thời gian",
+ "generations": 33,
+ "evals": 954,
+ "moves": 221452,
+ "dsatur_calls": 1,
+ "dsatur_s": 5.575813499992364,
+ "started_at": "2026-12-07T18:40:05+07:00",
+ "history": [
+  {
+   "generation": 0,
+   "best_fitness": 640.4398034398034,
+   "avg_fitness": 1921.8662571662571,
+   "hard_violations": 0,
+   "elapsed_ms": 19403,
+   "evals": 30,
+   "moves": 30616
+  },
+  {
+   "generation": 1,
+   "best_fitness": 634.7714987714987,
+   "avg_fitness": 4253.740376740377,
+   "hard_violations": 0,
+   "elapsed_ms": 26145,
+   "evals": 58,
+   "moves": 43329
+  },
+  {
+   "generation": 2,
+   "best_fitness": 616.6240786240786,
+   "avg_fitness": 875.7837837837836,
+   "hard_violations": 0,
+   "elapsed_ms": 30158,
+   "evals": 86,
+   "moves": 51720
+  },
+  {
+   "generation": 3,
+   "best_fitness": 616.6240786240786,
+   "avg_fitness": 800.8522522522524,
+   "hard_violations": 0,
+   "elapsed_ms": 33327,
+   "evals": 114,
+   "moves": 59092
+  },
+  {
+   "generation": 4,
+   "best_fitness": 604.6609336609337,
+   "avg_fitness": 1082.6284193284196,
+   "hard_violations": 0,
+   "elapsed_ms": 36352,
+   "evals": 142,
+   "moves": 66251
+  },
+  {
+   "generation": 5,
+   "best_fitness": 604.6609336609337,
+   "avg_fitness": 648.1560196560197,
+   "hard_violations": 0,
+   "elapsed_ms": 38427,
+   "evals": 170,
+   "moves": 71847
+  },
+  {
+   "generation": 6,
+   "best_fitness": 595.2874692874693,
+   "avg_fitness": 623.9607698607699,
+   "hard_violations": 0,
+   "elapsed_ms": 40113,
+   "evals": 198,
+   "moves": 77008
+  },
+  {
+   "generation": 7,
+   "best_fitness": 592.1769041769041,
+   "avg_fitness": 619.786076986077,
+   "hard_violations": 0,
+   "elapsed_ms": 41858,
+   "evals": 226,
+   "moves": 82185
+  },
+  {
+   "generation": 8,
+   "best_fitness": 589.0663390663391,
+   "avg_fitness": 613.0415233415234,
+   "hard_violations": 0,
+   "elapsed_ms": 43707,
+   "evals": 254,
+   "moves": 87474
+  },
+  {
+   "generation": 9,
+   "best_fitness": 587.2506142506143,
+   "avg_fitness": 609.5682227682228,
+   "hard_violations": 0,
+   "elapsed_ms": 45494,
+   "evals": 282,
+   "moves": 92693
+  },
+  {
+   "generation": 10,
+   "best_fitness": 587.2506142506143,
+   "avg_fitness": 608.0413595413594,
+   "hard_violations": 0,
+   "elapsed_ms": 47242,
+   "evals": 310,
+   "moves": 97898
+  },
+  {
+   "generation": 11,
+   "best_fitness": 586.2506142506143,
+   "avg_fitness": 607.5829647829647,
+   "hard_violations": 0,
+   "elapsed_ms": 49133,
+   "evals": 338,
+   "moves": 103127
+  },
+  {
+   "generation": 12,
+   "best_fitness": 576.02457002457,
+   "avg_fitness": 599.777886977887,
+   "hard_violations": 0,
+   "elapsed_ms": 50953,
+   "evals": 366,
+   "moves": 108289
+  },
+  {
+   "generation": 13,
+   "best_fitness": 576.02457002457,
+   "avg_fitness": 604.2998361998362,
+   "hard_violations": 0,
+   "elapsed_ms": 52943,
+   "evals": 394,
+   "moves": 113773
+  },
+  {
+   "generation": 14,
+   "best_fitness": 576.02457002457,
+   "avg_fitness": 598.1898443898443,
+   "hard_violations": 0,
+   "elapsed_ms": 54786,
+   "evals": 422,
+   "moves": 119016
+  },
+  {
+   "generation": 15,
+   "best_fitness": 574.987714987715,
+   "avg_fitness": 600.0125307125306,
+   "hard_violations": 0,
+   "elapsed_ms": 56593,
+   "evals": 450,
+   "moves": 124312
+  },
+  {
+   "generation": 16,
+   "best_fitness": 570.5085995085994,
+   "avg_fitness": 589.89656019656,
+   "hard_violations": 0,
+   "elapsed_ms": 58369,
+   "evals": 478,
+   "moves": 129563
+  },
+  {
+   "generation": 17,
+   "best_fitness": 569.8034398034398,
+   "avg_fitness": 592.2244881244882,
+   "hard_violations": 0,
+   "elapsed_ms": 60170,
+   "evals": 506,
+   "moves": 134822
+  },
+  {
+   "generation": 18,
+   "best_fitness": 569.8034398034398,
+   "avg_fitness": 923.1604422604422,
+   "hard_violations": 0,
+   "elapsed_ms": 62613,
+   "evals": 534,
+   "moves": 140808
+  },
+  {
+   "generation": 19,
+   "best_fitness": 569.8034398034398,
+   "avg_fitness": 593.3046683046682,
+   "hard_violations": 0,
+   "elapsed_ms": 64479,
+   "evals": 562,
+   "moves": 146063
+  },
+  {
+   "generation": 20,
+   "best_fitness": 569.8034398034398,
+   "avg_fitness": 925.187633087633,
+   "hard_violations": 0,
+   "elapsed_ms": 67000,
+   "evals": 590,
+   "moves": 152229
+  },
+  {
+   "generation": 21,
+   "best_fitness": 569.8034398034398,
+   "avg_fitness": 588.3258804258805,
+   "hard_violations": 0,
+   "elapsed_ms": 69067,
+   "evals": 618,
+   "moves": 157432
+  },
+  {
+   "generation": 22,
+   "best_fitness": 567.8034398034398,
+   "avg_fitness": 591.4384930384931,
+   "hard_violations": 0,
+   "elapsed_ms": 70890,
+   "evals": 646,
+   "moves": 162775
+  },
+  {
+   "generation": 23,
+   "best_fitness": 567.8034398034398,
+   "avg_fitness": 1260.0037674037676,
+   "hard_violations": 0,
+   "elapsed_ms": 73247,
+   "evals": 674,
+   "moves": 168846
+  },
+  {
+   "generation": 24,
+   "best_fitness": 567.8034398034398,
+   "avg_fitness": 586.4183456183456,
+   "hard_violations": 0,
+   "elapsed_ms": 75107,
+   "evals": 702,
+   "moves": 174134
+  },
+  {
+   "generation": 25,
+   "best_fitness": 567.8034398034398,
+   "avg_fitness": 585.8764127764128,
+   "hard_violations": 0,
+   "elapsed_ms": 76957,
+   "evals": 730,
+   "moves": 179392
+  },
+  {
+   "generation": 26,
+   "best_fitness": 566.8034398034398,
+   "avg_fitness": 588.4481572481571,
+   "hard_violations": 0,
+   "elapsed_ms": 78872,
+   "evals": 758,
+   "moves": 184655
+  },
+  {
+   "generation": 27,
+   "best_fitness": 566.8034398034398,
+   "avg_fitness": 585.727108927109,
+   "hard_violations": 0,
+   "elapsed_ms": 80920,
+   "evals": 786,
+   "moves": 190326
+  },
+  {
+   "generation": 28,
+   "best_fitness": 565.8034398034398,
+   "avg_fitness": 587.672891072891,
+   "hard_violations": 0,
+   "elapsed_ms": 82735,
+   "evals": 814,
+   "moves": 195567
+  },
+  {
+   "generation": 29,
+   "best_fitness": 565.8034398034398,
+   "avg_fitness": 586.4220311220311,
+   "hard_violations": 0,
+   "elapsed_ms": 84509,
+   "evals": 842,
+   "moves": 200848
+  },
+  {
+   "generation": 30,
+   "best_fitness": 565.8034398034398,
+   "avg_fitness": 582.9132678132678,
+   "hard_violations": 0,
+   "elapsed_ms": 86346,
+   "evals": 870,
+   "moves": 206030
+  },
+  {
+   "generation": 31,
+   "best_fitness": 565.8034398034398,
+   "avg_fitness": 578.6441441441442,
+   "hard_violations": 0,
+   "elapsed_ms": 88015,
+   "evals": 898,
+   "moves": 211161
+  },
+  {
+   "generation": 32,
+   "best_fitness": 562.8034398034398,
+   "avg_fitness": 579.3195741195741,
+   "hard_violations": 0,
+   "elapsed_ms": 89760,
+   "evals": 926,
+   "moves": 216289
+  },
+  {
+   "generation": 33,
+   "best_fitness": 561.8034398034398,
+   "avg_fitness": 576.3111384111384,
+   "hard_violations": 0,
+   "elapsed_ms": 91517,
+   "evals": 954,
+   "moves": 221452
+  }
+ ],
+ "git": {
+  "commit": "4072fa1a455edaa04ab8a7501c3c2250def0af2e",
+  "dirty": false
+ },
+ "machine": {
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "cpu_count": 12,
+  "python": "3.12.4",
+  "numpy": "2.5.4",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1"
+  }
+ },
+ "on_ac": {
+  "start": true,
+  "end": true
+ }
+}

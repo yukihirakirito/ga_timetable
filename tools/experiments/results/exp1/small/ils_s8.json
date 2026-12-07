@@ -1,0 +1,378 @@
+{
+ "dataset": "small",
+ "config": "ils",
+ "algorithm": "ils",
+ "note": "ILS: quần thể 1, không lai ghép, đi tiếp từ lời giải hiện tại",
+ "seed": 8,
+ "budget_s": 60.0,
+ "params": {
+  "mode": "perturb",
+  "max_iters": null,
+  "time_limit": 60.0,
+  "seed": 8,
+  "mutation_max": 3,
+  "ls_steps": 150,
+  "repair_steps": 300,
+  "init_ls_steps": 500
+ },
+ "walk_prob": 0.5,
+ "weights": {
+  "hard": 10000.0,
+  "S1": 1.0,
+  "S2": 5.0,
+  "S4": 1.0,
+  "S5": 1.0,
+  "S6": 0.5,
+  "S7": 1.0,
+  "S8": 5.0
+ },
+ "fitness": 138.57522123893804,
+ "hard_total": 0,
+ "soft_penalty": 138.57522123893804,
+ "hard": {
+  "H1": 0,
+  "H2": 0,
+  "H3": 0,
+  "H4": 0,
+  "H5": 0,
+  "H6": 0,
+  "H10": 0
+ },
+ "soft": {
+  "S1": 43.0,
+  "S2": 0.0,
+  "S4": 58.0,
+  "S5": 10.0,
+  "S6": 51.1504424778761,
+  "S7": 2.0,
+  "S8": 0.0
+ },
+ "elapsed_s": 60.003991700010374,
+ "stop_reason": "hết thời gian",
+ "iterations": 4064,
+ "accepted": 1240,
+ "evals": 4065,
+ "moves": 747932,
+ "dsatur_calls": 1,
+ "dsatur_s": 0.12235399999190122,
+ "started_at": "2026-12-07T18:14:28+07:00",
+ "history": [
+  {
+   "iteration": 0,
+   "best_fitness": 183.61061946902655,
+   "current_fitness": 183.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 170,
+   "evals": 1,
+   "moves": 601
+  },
+  {
+   "iteration": 21,
+   "best_fitness": 182.61061946902655,
+   "current_fitness": 182.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 487,
+   "evals": 22,
+   "moves": 4430
+  },
+  {
+   "iteration": 27,
+   "best_fitness": 181.61061946902655,
+   "current_fitness": 181.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 575,
+   "evals": 28,
+   "moves": 5528
+  },
+  {
+   "iteration": 38,
+   "best_fitness": 178.61061946902655,
+   "current_fitness": 178.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 728,
+   "evals": 39,
+   "moves": 7533
+  },
+  {
+   "iteration": 40,
+   "best_fitness": 173.65486725663715,
+   "current_fitness": 173.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 757,
+   "evals": 41,
+   "moves": 7916
+  },
+  {
+   "iteration": 49,
+   "best_fitness": 170.65486725663715,
+   "current_fitness": 170.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 882,
+   "evals": 50,
+   "moves": 9578
+  },
+  {
+   "iteration": 79,
+   "best_fitness": 169.65486725663715,
+   "current_fitness": 169.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 1329,
+   "evals": 80,
+   "moves": 15088
+  },
+  {
+   "iteration": 98,
+   "best_fitness": 165.65486725663715,
+   "current_fitness": 165.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 1624,
+   "evals": 99,
+   "moves": 18607
+  },
+  {
+   "iteration": 99,
+   "best_fitness": 164.65486725663715,
+   "current_fitness": 164.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 1639,
+   "evals": 100,
+   "moves": 18792
+  },
+  {
+   "iteration": 129,
+   "best_fitness": 163.65486725663715,
+   "current_fitness": 163.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 2101,
+   "evals": 130,
+   "moves": 24262
+  },
+  {
+   "iteration": 150,
+   "best_fitness": 162.65486725663715,
+   "current_fitness": 162.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 2423,
+   "evals": 151,
+   "moves": 28111
+  },
+  {
+   "iteration": 179,
+   "best_fitness": 161.65486725663715,
+   "current_fitness": 161.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 2833,
+   "evals": 180,
+   "moves": 33451
+  },
+  {
+   "iteration": 205,
+   "best_fitness": 158.65486725663715,
+   "current_fitness": 158.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 3197,
+   "evals": 206,
+   "moves": 38215
+  },
+  {
+   "iteration": 278,
+   "best_fitness": 157.65486725663715,
+   "current_fitness": 157.65486725663715,
+   "hard_violations": 0,
+   "elapsed_ms": 4236,
+   "evals": 279,
+   "moves": 51573
+  },
+  {
+   "iteration": 294,
+   "best_fitness": 157.61061946902655,
+   "current_fitness": 157.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 4466,
+   "evals": 295,
+   "moves": 54526
+  },
+  {
+   "iteration": 328,
+   "best_fitness": 155.61061946902655,
+   "current_fitness": 155.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 4976,
+   "evals": 329,
+   "moves": 60739
+  },
+  {
+   "iteration": 352,
+   "best_fitness": 154.61061946902655,
+   "current_fitness": 154.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 5354,
+   "evals": 353,
+   "moves": 65132
+  },
+  {
+   "iteration": 370,
+   "best_fitness": 153.61061946902655,
+   "current_fitness": 153.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 5635,
+   "evals": 371,
+   "moves": 68445
+  },
+  {
+   "iteration": 421,
+   "best_fitness": 152.61061946902655,
+   "current_fitness": 152.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 6426,
+   "evals": 422,
+   "moves": 77818
+  },
+  {
+   "iteration": 434,
+   "best_fitness": 151.61061946902655,
+   "current_fitness": 151.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 6617,
+   "evals": 435,
+   "moves": 80215
+  },
+  {
+   "iteration": 538,
+   "best_fitness": 150.61061946902655,
+   "current_fitness": 150.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 8115,
+   "evals": 539,
+   "moves": 99379
+  },
+  {
+   "iteration": 1260,
+   "best_fitness": 149.61061946902655,
+   "current_fitness": 149.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 18676,
+   "evals": 1261,
+   "moves": 231849
+  },
+  {
+   "iteration": 1267,
+   "best_fitness": 148.61061946902655,
+   "current_fitness": 148.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 18774,
+   "evals": 1268,
+   "moves": 233124
+  },
+  {
+   "iteration": 1273,
+   "best_fitness": 147.61061946902655,
+   "current_fitness": 147.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 18872,
+   "evals": 1274,
+   "moves": 234236
+  },
+  {
+   "iteration": 1529,
+   "best_fitness": 146.61061946902655,
+   "current_fitness": 146.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 22673,
+   "evals": 1530,
+   "moves": 280994
+  },
+  {
+   "iteration": 1818,
+   "best_fitness": 145.61061946902655,
+   "current_fitness": 145.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 26926,
+   "evals": 1819,
+   "moves": 333783
+  },
+  {
+   "iteration": 1903,
+   "best_fitness": 144.61061946902655,
+   "current_fitness": 144.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 28144,
+   "evals": 1904,
+   "moves": 349334
+  },
+  {
+   "iteration": 2322,
+   "best_fitness": 143.61061946902655,
+   "current_fitness": 143.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 34327,
+   "evals": 2323,
+   "moves": 426176
+  },
+  {
+   "iteration": 2635,
+   "best_fitness": 142.61061946902655,
+   "current_fitness": 142.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 38931,
+   "evals": 2636,
+   "moves": 483588
+  },
+  {
+   "iteration": 2769,
+   "best_fitness": 141.61061946902655,
+   "current_fitness": 141.61061946902655,
+   "hard_violations": 0,
+   "elapsed_ms": 40889,
+   "evals": 2770,
+   "moves": 508098
+  },
+  {
+   "iteration": 3878,
+   "best_fitness": 139.57522123893804,
+   "current_fitness": 139.57522123893804,
+   "hard_violations": 0,
+   "elapsed_ms": 57297,
+   "evals": 3879,
+   "moves": 713860
+  },
+  {
+   "iteration": 3973,
+   "best_fitness": 138.57522123893804,
+   "current_fitness": 138.57522123893804,
+   "hard_violations": 0,
+   "elapsed_ms": 58648,
+   "evals": 3974,
+   "moves": 731180
+  },
+  {
+   "iteration": 4064,
+   "best_fitness": 138.57522123893804,
+   "current_fitness": 138.57522123893804,
+   "hard_violations": 0,
+   "elapsed_ms": 60003,
+   "evals": 4065,
+   "moves": 747932
+  }
+ ],
+ "git": {
+  "commit": "4072fa1a455edaa04ab8a7501c3c2250def0af2e",
+  "dirty": false
+ },
+ "machine": {
+  "platform": "Windows-11-10.0.26300-SP0",
+  "processor": "Intel64 Family 6 Model 154 Stepping 3, GenuineIntel",
+  "cpu_count": 12,
+  "python": "3.12.4",
+  "numpy": "2.5.4",
+  "threads": {
+   "OMP_NUM_THREADS": "1",
+   "OPENBLAS_NUM_THREADS": "1",
+   "MKL_NUM_THREADS": "1"
+  }
+ },
+ "on_ac": {
+  "start": true,
+  "end": true
+ }
+}
