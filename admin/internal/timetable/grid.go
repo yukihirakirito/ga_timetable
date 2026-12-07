@@ -71,6 +71,15 @@ type Day struct {
 // Label is the column heading, e.g. "Thứ 2" for Monday.
 func (d Day) Label() string { return "Thứ " + strconv.Itoa(d.Weekday+1) }
 
+// Periods numbers the periods of the day, for the column headings of the overview tables.
+func (Day) Periods() []int {
+	out := make([]int, 2*morningPeriod)
+	for i := range out {
+		out[i] = i + 1
+	}
+	return out
+}
+
 // PeriodRow places a period label on the grid.
 type PeriodRow struct{ Period, Row int }
 

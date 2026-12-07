@@ -1,0 +1,37 @@
+{{/* Week tables of the timetable pages (overview, compare): one column per period, Monday to
+     Saturday. Names start with "timetable-" because partials share one namespace with every page. */}}
+
+{{/* timetable-head takes the days ([]Day) and writes the two heading rows. */}}
+{{ define "timetable-head" }}
+                    <thead>
+                    <tr>
+                        <th class="sticky left-0 z-10 bg-white"></th>
+                        {{ range . }}
+                            <th colspan="12" class="border-l-2 border-slate-400 px-1 py-1 text-xs font-semibold text-slate-700 {{ if .Holiday }}bg-slate-200{{ end }}">
+                                {{ .Label }}{{ if not .Date.IsZero }} · {{ .Date.Format "02/01" }}{{ end }}
+                                {{ if .Holiday }}<span class="font-normal text-slate-500">· nghỉ lễ: {{ .Holiday }}</span>{{ end }}
+                            </th>
+                        {{ end }}
+                    </tr>
+                    <tr class="border-b border-slate-300">
+                        <th class="sticky left-0 z-10 bg-white"></th>
+                        {{ range . }}
+                            {{ range .Periods }}
+                                <th class="py-0.5 text-center font-normal tabular-nums text-slate-400 {{ if eq . 1 }}border-l-2 border-slate-400{{ else if eq . 7 }}border-l border-slate-300{{ end }}">{{ . }}</th>
+                            {{ end }}
+                        {{ end }}
+                    </tr>
+                    </thead>
+{{ end }}
+
+{{/* timetable-cells takes a row's days ([][]Segment) and writes one cell per segment. It is
+     written without indentation: a lecturer overview has some 2 400 cells, and indented markup
+     tripled the size of the page. The title keeps six fields, one line per session. */}}
+{{ define "timetable-cells" }}
+{{- range . }}{{ range . -}}
+<td colspan="{{ .Span }}" class="{{ if eq .From 1 }}border-l-2 border-slate-400 {{ else if eq .From 7 }}border-l border-slate-300 {{ end }}{{ if .Clash }}bg-rose-500 font-semibold text-white{{ else if .Sessions }}{{ .Color }}{{ else if .Holiday }}bg-slate-200{{ end }}"
+{{- if .Sessions }} title="{{ range $i, $s := .Sessions }}{{ if $i }}&#10;{{ end }}{{ $s.Subject }} · {{ $s.SubjectName }} · {{ $s.Class }} · {{ $s.LecturerName }} · {{ if $s.Room }}{{ $s.Room }}{{ else }}chưa có phòng{{ end }} · tiết {{ $s.From }}–{{ $s.To }}{{ end }}"{{ end }}>
+{{- if .Clash }}{{ len .Sessions }}×{{ else if and .Sessions (ge .Span 3) }}{{ (index .Sessions 0).Subject }}{{ end -}}
+</td>
+{{- end }}{{ end -}}
+{{ end }}

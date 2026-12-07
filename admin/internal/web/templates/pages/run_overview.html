@@ -9,7 +9,6 @@
     {{ with .Overview }}
         {{ $run := .RunID }}
         {{ $q := .Query }}
-        {{ $periods := .Periods }}
         <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-3">
                 <span class="rounded px-2 py-1 text-sm font-medium {{ statusclass .Status }}">{{ .Status }}</span>
@@ -72,39 +71,28 @@
             {{ if not .Rows }}
                 <div class="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-500">Không có hàng nào để hiện.</div>
             {{ else }}
+            <form id="compare" method="get" action="/runs/{{ $run }}/compare" class="mb-2 flex items-center gap-3 text-sm">
+                <input type="hidden" name="week" value="{{ $q.Week }}">
+                <button class="rounded-md border border-slate-300 px-3 py-1.5 text-slate-700 hover:bg-slate-100">So sánh các hàng đã chọn</button>
+                <span class="text-xs text-slate-500">Đánh dấu 2–4 hàng để xem cạnh nhau và tìm giờ cùng rảnh.</span>
+            </form>
             {{/* One column per period. A cell spans the periods of one day that the same sessions
                  attend; a red cell is a period attended by two sessions or more. */}}
             <div class="overflow-x-auto rounded-lg border border-slate-200 bg-white">
                 <table class="table-fixed border-collapse text-[10px] leading-tight [&_td]:h-6 [&_td]:overflow-hidden [&_td]:whitespace-nowrap [&_td]:px-0.5">
                     <colgroup>
                         <col class="w-56">
-                        {{ range .Days }}{{ range $periods }}<col class="w-5">{{ end }}{{ end }}
+                        {{ range .Days }}{{ range .Periods }}<col class="w-5">{{ end }}{{ end }}
                     </colgroup>
-                    <thead>
-                    <tr>
-                        <th class="sticky left-0 z-10 bg-white"></th>
-                        {{ range .Days }}
-                            <th colspan="12" class="border-l-2 border-slate-400 px-1 py-1 text-xs font-semibold text-slate-700 {{ if .Holiday }}bg-slate-200{{ end }}">
-                                {{ .Label }}{{ if not .Date.IsZero }} · {{ .Date.Format "02/01" }}{{ end }}
-                                {{ if .Holiday }}<span class="font-normal text-slate-500">· nghỉ lễ: {{ .Holiday }}</span>{{ end }}
-                            </th>
-                        {{ end }}
-                    </tr>
-                    <tr class="border-b border-slate-300">
-                        <th class="sticky left-0 z-10 bg-white"></th>
-                        {{ range .Days }}
-                            {{ range $periods }}
-                                <th class="py-0.5 text-center font-normal tabular-nums text-slate-400 {{ if eq . 1 }}border-l-2 border-slate-400{{ else if eq . 7 }}border-l border-slate-300{{ end }}">{{ . }}</th>
-                            {{ end }}
-                        {{ end }}
-                    </tr>
-                    </thead>
+                    {{ template "timetable-head" .Days }}
                     {{/* The body is written without indentation inside the loops: a lecturer overview
                          has some 2 400 cells, and indented markup tripled the size of the page. */}}
                     <tbody>
                     {{- range .Rows }}
                         <tr class="border-b border-slate-100">
                             <th class="sticky left-0 z-10 truncate bg-white px-2 py-1 text-left text-xs font-medium text-slate-800">
+                                {{- if eq $q.Kind "student" }}<input type="checkbox" form="compare" name="e" value="student:{{ .Code }}" class="mr-1 align-middle">
+                                {{- else if .ID }}<input type="checkbox" form="compare" name="e" value="{{ $q.Kind }}:{{ .ID }}" class="mr-1 align-middle">{{ end -}}
                                 {{- if eq $q.Kind "student" -}}
                                     <a href="/runs/{{ $run }}/timetable?kind=student&code={{ .Code }}&week={{ $q.Week }}" class="hover:underline">{{ .Label }}</a>
                                 {{- else if .ID -}}
@@ -114,12 +102,7 @@
                                 {{- end -}}
                                 {{ if .Red }} <span class="ml-1 rounded bg-rose-100 px-1 text-rose-700">{{ .Red }}</span>{{ end -}}
                             </th>
-                            {{- range .Days }}{{ range . -}}
-<td colspan="{{ .Span }}" class="{{ if eq .From 1 }}border-l-2 border-slate-400 {{ else if eq .From 7 }}border-l border-slate-300 {{ end }}{{ if .Clash }}bg-rose-500 font-semibold text-white{{ else if .Sessions }}{{ .Color }}{{ else if .Holiday }}bg-slate-200{{ end }}"
-{{- if .Sessions }} title="{{ range $i, $s := .Sessions }}{{ if $i }}&#10;{{ end }}{{ $s.Subject }} · {{ $s.SubjectName }} · {{ $s.Class }} · {{ $s.LecturerName }} · {{ if $s.Room }}{{ $s.Room }}{{ else }}chưa có phòng{{ end }} · tiết {{ $s.From }}–{{ $s.To }}{{ end }}"{{ end }}>
-{{- if .Clash }}{{ len .Sessions }}×{{ else if and .Sessions (ge .Span 3) }}{{ (index .Sessions 0).Subject }}{{ end -}}
-</td>
-                            {{- end }}{{ end }}
+                            {{- template "timetable-cells" .Days }}
                         </tr>
                     {{- end }}
                     </tbody>

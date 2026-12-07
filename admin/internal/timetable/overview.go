@@ -85,15 +85,6 @@ func (o Overview) WeekLabel() string {
 	return ""
 }
 
-// Periods numbers the period columns of one day.
-func (Overview) Periods() []int {
-	out := make([]int, 2*morningPeriod)
-	for i := range out {
-		out[i] = i + 1
-	}
-	return out
-}
-
 // noRoom is the row key of sessions the solver found no room for.
 const noRoom int32 = 0
 
